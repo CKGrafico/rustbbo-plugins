@@ -19,6 +19,9 @@ pub struct FixedHeight {
     height: f64,
     #[skip]
     is_fixed: bool,
+    /// Whether a stacking tile gives it, so that the wired are not needed.
+    #[skip]
+    has_stacking_tile: bool,
     #[skip]
     expected: Vec<Expected>,
 }
@@ -31,26 +34,40 @@ impl FixedHeight {
         self.expected.clear();
     }
 
+    fn can_be_fixed(&self) -> bool {
+        self.has_stacking_tile || Wired.can_edit()
+    }
+
+    pub fn use_stacking_tile(&mut self, has_it: bool) {
+        self.has_stacking_tile = has_it;
+        if self.is_fixed && !self.can_be_fixed() {
+            self.free();
+        }
+    }
+
     /// Fixes the height, beginning with the one of the selected furni or the last one, or frees it.
     pub fn turn(&mut self) {
         if self.is_fixed {
             self.free();
-        } else if Wired.can_edit() {
+        } else if self.can_be_fixed() {
             let selected = Furniture.selected().filter(|furni| furni.tile.is_some());
             self.is_fixed = true;
             self.set(selected.map_or(self.height, |furni| Trait::Height.number(&furni)));
         }
     }
 
-    pub fn draw(&mut self, ui: &mut Ui) {
-        if !Wired.can_edit() {
+    pub fn draw_button(&mut self, ui: &mut Ui) {
+        if !self.can_be_fixed() {
             return;
         }
-        ui.separator();
         let icon = if self.is_fixed { image!("z_fixed.png") } else { image!("z.png") };
         if ui.image(icon).tip("Fixed height").clicked() {
             self.turn();
         }
+    }
+
+    /// The field to write it, while it is fixed.
+    pub fn draw_field(&mut self, ui: &mut Ui) {
         if self.is_fixed {
             let mut height = self.height;
             let step = if Modifier::Shift.is_held() { SMALL_STEP } else { STEP };
@@ -79,7 +96,7 @@ impl FixedHeight {
 
     /// The height, while it is fixed.
     pub fn fixed(&self) -> Option<f64> {
-        (self.is_fixed && Wired.can_edit()).then_some(self.height)
+        (self.is_fixed && self.can_be_fixed()).then_some(self.height)
     }
 
     fn expect(&mut self, expected: Expected) {
@@ -112,7 +129,7 @@ impl FixedHeight {
     fn arrived(&mut self, what: &Expected, furni: &Furni) {
         let Some(at) = self.expected.iter().position(|expected| expected == what) else { return };
         self.expected.remove(at);
-        let Some(height) = self.fixed() else { return };
+        let Some(height) = self.fixed().filter(|_| Wired.can_edit()) else { return };
         if let Some((variable, value)) = Trait::Height.variable(&[]).zip(Trait::Height.written(furni, height)) {
             furni.set_wired_value(variable, value);
         }

@@ -1,6 +1,6 @@
 [package]
 name = "buildkit"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 authors = ["cebolla1"]
 publish = false
@@ -9,7 +9,7 @@ publish = false
 icon = "icon.png"
 category = "building"
 name = { en = "BuildKit" }
-description = { en = "Move, raise and turn furni, and keep the ones you use most in a bar", es = "Mueve, sube y gira furnis, y guarda en una barra los que más usas" }
+description = { en = "Move, raise and turn furni, and keep the ones you use most in a bar", es = "Mueve, sube y gira furnis, y guarda en una barra los que más usas", pt = "Mova, levante e gire mobis, e guarde numa barra os que você mais usa", de = "Bewege, hebe und drehe Möbel, und behalte die meistbenutzten in einer Leiste", fr = "Déplace, lève et tourne les mobis, et garde dans une barre ceux que tu utilises le plus", it = "Sposta, alza e ruota i Furni, e tieni in una barra quelli che usi di più", nl = "Verplaats, verhoog en draai meubi, en bewaar in een balk wat je het meest gebruikt", fi = "Siirrä, nosta ja käännä tavaroita, ja pidä eniten käyttämäsi palkissa", tr = "Mobileri taşı, yükselt ve döndür, en çok kullandıklarını bir çubukta tut" }
 
 [package.metadata.plugin.details]
 en = """
@@ -17,20 +17,98 @@ Select a furni to see its ID, position, height, rotation and state. You can chan
 
 In the bar, click a furni to place several in a row, or drag it to place one. Right click it to turn it, choose its state or take it off the bar. The state is changed where you can edit the wired.
 
+With the stacking tile of the bar, place them on anything, also where the hotel does not let you. It uses a stacking tile of the room, yours or of the Builders Club, and then sets it aside.
+
+Click the ruler of the bar and go over the furni to see how high each one is.
+
 Click the Z of the bar and write a height. What you place or move stays at it. With a furni selected, it begins with its height."""
 es = """
 Selecciona un furni para ver su ID, posición, altura, rotación y estado. Puedes cambiarlos donde puedas editar los wired.
 
 En la barra, haz clic en un furni para colocar varios seguidos, o arrástralo para colocar uno. Con un clic derecho puedes girarlo, elegir su estado o quitarlo de la barra. El estado cambia donde puedas editar los wired.
 
+Con la baldosa de la barra, colócalos encima de cualquier cosa, también donde el hotel no deja. Usa una baldosa mágica de la sala, tuya o del Club del Arquitecto, y luego la aparta.
+
+Haz clic en la regla de la barra y pasa por encima de los furnis para ver a qué altura está cada uno.
+
 Haz clic en la Z de la barra y escribe una altura. Lo que coloques o muevas queda a ella. Con un furni seleccionado, empieza con la suya."""
+pt = """
+Selecione um mobi para ver o ID, a posição, a altura, a rotação e o estado dele. Você pode mudá-los onde puder editar os wired.
+
+Na barra, clique num mobi para colocar vários seguidos, ou arraste para colocar um. Com o clique direito você pode girá-lo, escolher o estado ou tirá-lo da barra. O estado muda onde você puder editar os wired.
+
+Com a lajota da barra, coloque-os em cima de qualquer coisa, também onde o hotel não deixa. Ela usa uma lajota mágica do quarto, sua ou do Clube do Arquiteto, e depois a deixa de lado.
+
+Clique na régua da barra e passe o mouse pelos mobis para ver a que altura está cada um.
+
+Clique no Z da barra e escreva uma altura. O que você colocar ou mover fica nela. Com um mobi selecionado, começa com a altura dele."""
+de = """
+Wähle ein Möbel aus, um ID, Position, Höhe, Drehung und Zustand zu sehen. Du kannst sie dort ändern, wo du die Wired bearbeiten darfst.
+
+Klicke in der Leiste auf ein Möbel, um mehrere nacheinander zu platzieren, oder ziehe es, um eins zu platzieren. Mit einem Rechtsklick kannst du es drehen, seinen Zustand wählen oder es aus der Leiste entfernen. Der Zustand ändert sich dort, wo du die Wired bearbeiten darfst.
+
+Mit dem Stapelfeld der Leiste platzierst du sie auf allem, auch dort, wo das Hotel es nicht zulässt. Benutzt wird ein Stapelfeld aus dem Raum, von dir oder vom Builders' Club, und danach wird es beiseitegelegt.
+
+Klicke auf das Lineal der Leiste und fahre über die Möbel, um zu sehen, wie hoch jedes steht.
+
+Klicke auf das Z der Leiste und gib eine Höhe ein. Was du platzierst oder bewegst, bleibt auf dieser Höhe. Ist ein Möbel ausgewählt, beginnt sie mit seiner Höhe."""
+fr = """
+Sélectionne un mobi pour voir son ID, sa position, sa hauteur, sa rotation et son état. Tu peux les changer là où tu peux modifier les wired.
+
+Dans la barre, clique sur un mobi pour en placer plusieurs à la suite, ou fais-le glisser pour en placer un. Avec un clic droit, tu peux le tourner, choisir son état ou le retirer de la barre. L'état change là où tu peux modifier les wired.
+
+Avec la dalle de la barre, place-les sur n'importe quoi, même là où l'hôtel ne le permet pas. Elle utilise une dalle magique de l'appart, à toi ou du Builders' Club, puis la met de côté.
+
+Clique sur la règle de la barre et passe sur les mobis pour voir à quelle hauteur est chacun.
+
+Clique sur le Z de la barre et écris une hauteur. Ce que tu places ou déplaces y reste. Avec un mobi sélectionné, elle commence par la sienne."""
+it = """
+Seleziona un Furni per vedere ID, posizione, altezza, rotazione e stato. Puoi cambiarli dove puoi modificare i wired.
+
+Nella barra, clicca su un Furni per metterne diversi di seguito, o trascinalo per metterne uno. Con il clic destro puoi ruotarlo, scegliere il suo stato o toglierlo dalla barra. Lo stato cambia dove puoi modificare i wired.
+
+Con la casella della barra, mettili sopra a qualsiasi cosa, anche dove l'hotel non lo permette. Usa una casella magica della stanza, tua o del Builders' Club, e poi la mette da parte.
+
+Clicca sul righello della barra e passa sopra i Furni per vedere a che altezza è ognuno.
+
+Clicca sulla Z della barra e scrivi un'altezza. Ciò che metti o sposti resta lì. Con un Furni selezionato, comincia con la sua."""
+nl = """
+Selecteer een meubi om de ID, positie, hoogte, rotatie en status te zien. Je kunt ze wijzigen waar je de wired mag bewerken.
+
+Klik in de balk op een meubi om er meerdere achter elkaar te plaatsen, of sleep het om er een te plaatsen. Met een rechtsklik kun je het draaien, de status kiezen of het uit de balk halen. De status wijzigt waar je de wired mag bewerken.
+
+Met de tegel van de balk plaats je ze overal op, ook waar het hotel dat niet toelaat. Er wordt een stapeltegel uit de kamer, van jou of van de Builders' Club gebruikt, die daarna opzij wordt gezet.
+
+Klik op de liniaal van de balk en ga over de meubi om te zien hoe hoog elk staat.
+
+Klik op de Z van de balk en typ een hoogte. Wat je plaatst of verplaatst blijft daarop. Met een geselecteerd meubi begint hij met die hoogte."""
+fi = """
+Valitse tavara, niin näet sen ID:n, sijainnin, korkeuden, kierron ja tilan. Voit muuttaa niitä siellä, missä saat muokata wired-tavaroita.
+
+Napsauta palkissa tavaraa, kun haluat asettaa useita peräkkäin, tai vedä se, kun haluat asettaa yhden. Oikealla painikkeella voit kääntää sen, valita sen tilan tai poistaa sen palkista. Tila muuttuu siellä, missä saat muokata wired-tavaroita.
+
+Palkin taikapinolla voit asettaa tavaroita minkä tahansa päälle, myös sinne, minne hotelli ei salli. Se käyttää huoneen, omaasi tai HR-klubin taikapinoa ja siirtää sen sitten syrjään.
+
+Napsauta palkin viivainta ja vie osoitin tavaroiden päälle, niin näet kunkin korkeuden.
+
+Napsauta palkin Z-painiketta ja kirjoita korkeus. Asettamasi tai siirtämäsi tavarat jäävät siihen. Jos tavara on valittuna, aloitetaan sen korkeudesta."""
+tr = """
+ID'sini, konumunu, yüksekliğini, yönünü ve durumunu görmek için bir mobi seç. Düzeneklileri düzenleyebildiğin yerlerde bunları değiştirebilirsin.
+
+Çubukta art arda birkaç tane yerleştirmek için bir mobiye tıkla, tek bir tane için onu sürükle. Sağ tıklayarak onu döndürebilir, durumunu seçebilir veya çubuktan çıkarabilirsin. Durum, düzeneklileri düzenleyebildiğin yerlerde değişir.
+
+Çubuktaki karoyla mobileri her şeyin üstüne, otelin izin vermediği yerlere bile yerleştir. Odadaki, sana ait ya da Mimarlar Kulübü'nden bir istif karosu kullanır ve sonra onu kenara koyar.
+
+Çubuktaki cetvele tıkla ve her birinin ne kadar yüksekte olduğunu görmek için mobilerin üzerinden geç.
+
+Çubuktaki Z'ye tıkla ve bir yükseklik yaz. Yerleştirdiğin veya taşıdığın her şey o yükseklikte kalır. Bir mobi seçiliyse onun yüksekliğiyle başlar."""
 
 [package.metadata.plugin.permissions]
-clipboard = { en = "To copy the ID of a furni when you click it", es = "Para copiar el ID de un furni cuando haces clic en él" }
-inventory = { en = "To show in the quick bar how many you have of each furni", es = "Para mostrar en la barra rápida cuántos tienes de cada furni" }
-use_inventory = { en = "To place the furni of the quick bar you click or drag", es = "Para colocar los furnis de la barra rápida en los que haces clic o que arrastras" }
-furni = { en = "To give the fixed height to the furni you move", es = "Para dar la altura fija a los furnis que mueves" }
-wired = { en = "To move, raise, turn and change the furni you select, with its buttons", es = "Para mover, subir, girar y cambiar el furni que selecciones, con sus botones" }
+clipboard = { en = "To copy the ID of a furni when you click it", es = "Para copiar el ID de un furni cuando haces clic en él", pt = "Para copiar o ID de um mobi quando você clica nele", de = "Um die ID eines Möbels zu kopieren, wenn du sie anklickst", fr = "Pour copier l'ID d'un mobi quand tu cliques dessus", it = "Per copiare l'ID di un Furni quando ci clicchi sopra", nl = "Om de ID van een meubi te kopiëren als je erop klikt", fi = "Tavaran ID:n kopioimiseen, kun napsautat sitä", tr = "Tıkladığında bir mobinin ID'sini kopyalamak için" }
+inventory = { en = "To show in the quick bar how many you have of each furni", es = "Para mostrar en la barra rápida cuántos tienes de cada furni", pt = "Para mostrar na barra rápida quantos você tem de cada mobi", de = "Um in der Schnellleiste zu zeigen, wie viele du von jedem Möbel hast", fr = "Pour montrer dans la barre rapide combien tu as de chaque mobi", it = "Per mostrare nella barra rapida quanti ne hai di ogni Furni", nl = "Om in de snelbalk te tonen hoeveel je van elk meubi hebt", fi = "Näyttämään pikapalkissa, montako kutakin tavaraa sinulla on", tr = "Hızlı çubukta her mobiden kaç tane olduğunu göstermek için" }
+use_inventory = { en = "To place the furni of the quick bar you click or drag", es = "Para colocar los furnis de la barra rápida en los que haces clic o que arrastras", pt = "Para colocar os mobis da barra rápida em que você clica ou que arrasta", de = "Um die Möbel der Schnellleiste zu platzieren, die du anklickst oder ziehst", fr = "Pour placer les mobis de la barre rapide que tu cliques ou fais glisser", it = "Per mettere i Furni della barra rapida che clicchi o trascini", nl = "Om de meubi uit de snelbalk te plaatsen die je aanklikt of sleept", fi = "Asettamaan pikapalkin tavarat, joita napsautat tai vedät", tr = "Hızlı çubukta tıkladığın veya sürüklediğin mobileri yerleştirmek için" }
+furni = { en = "To give the fixed height to the furni you move, and to take the stacking tile where you place one", es = "Para dar la altura fija a los furnis que mueves, y para llevar la baldosa mágica a donde colocas uno", pt = "Para dar a altura fixa aos mobis que você move, e levar a lajota mágica aonde você coloca um", de = "Um bewegten Möbeln die feste Höhe zu geben und das Stapelfeld dorthin zu bringen, wo du eins platzierst", fr = "Pour donner la hauteur fixe aux mobis que tu déplaces, et amener la dalle magique là où tu en places un", it = "Per dare l'altezza fissa ai Furni che sposti, e portare la casella magica dove ne metti uno", nl = "Om meubi die je verplaatst de vaste hoogte te geven, en de stapeltegel te brengen waar je er een plaatst", fi = "Antamaan lukitun korkeuden siirtämillesi tavaroille ja viemään taikapinon sinne, minne asetat tavaran", tr = "Taşıdığın mobilere sabit yüksekliği vermek ve istif karosunu mobi yerleştirdiğin yere götürmek için" }
+wired = { en = "To move, raise, turn and change the furni you select, with its buttons", es = "Para mover, subir, girar y cambiar el furni que selecciones, con sus botones", pt = "Para mover, levantar, girar e mudar o mobi que você selecionar, com os botões dele", de = "Um das ausgewählte Möbel mit seinen Knöpfen zu bewegen, zu heben, zu drehen und zu ändern", fr = "Pour déplacer, lever, tourner et changer le mobi sélectionné, avec ses boutons", it = "Per spostare, alzare, ruotare e cambiare il Furni che selezioni, con i suoi pulsanti", nl = "Om het gekozen meubi te verplaatsen, verhogen, draaien en wijzigen, met zijn knoppen", fi = "Siirtämään, nostamaan, kääntämään ja muuttamaan valitsemaasi tavaraa sen painikkeilla", tr = "Seçtiğin mobiyi düğmeleriyle taşımak, yükseltmek, döndürmek ve değiştirmek için" }
 
 [lib]
 crate-type = ["cdylib"]

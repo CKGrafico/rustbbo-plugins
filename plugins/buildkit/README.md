@@ -2,6 +2,8 @@
 
 Tools to build rooms: exact values for each furni, and a bar with the ones you use most.
 
+Version 1.1.0 needs Rustbbo 1.4.0 or later.
+
 ## Furni information
 
 Select a furni of the floor to see its ID, position, height, rotation and state.
@@ -15,12 +17,22 @@ X, Y and the state only have buttons when the hotel says that the room has a var
 
 ## Bar
 
-Up to 9 pages with 9 slots each, over the chat. Fill a slot by dragging a furni from the inventory, from the menu of a furni of the room, or
+Up to 9 groups, each one a tab, with 9 slots each or 18 when a group is expanded with the arrows of its tab, over the chat. Fill a slot by dragging a furni from the inventory, from the menu of a furni of the room, or
 by clicking it to search in your furni and in the Builders Club.
 
 - Click a slot, or press Alt with its number, to place several in a row. Escape stops.
 - Drag it to the room to place one.
 - Right click to open its menu: turn the furni, choose its state, change it for another or take it off the bar. The state is changed where
   you may edit the wired.
+- Right click the tab of a group to empty it, which keeps its name, or to delete it. Undo, in the same menu, brings back the last one as it
+  was, until the client is closed.
 - Z fixes a height for what you place or move. Alt + H does the same, and Alt with the arrows changes it.
+- The tile, or Alt + G, places furni also where the hotel does not let them be. It takes a stacking tile there, gives it its height, places
+  the furni on it and takes the tile away: to where it was in the room, or to a free corner when it was brought. It is not picked up. You can go on clicking: each furni is seen where it will be, and they are placed one by one.
+- The ruler, or Alt + R, shows how high the furni under the pointer is, until you click it again. It is not seen while you place or move one.
+- The menu with a plus shows or takes away "Add to the bar" in the menu of the furni of the room.
+- The button under the one that folds the bar turns it, to have it vertical at a side of the room.
 - Alt + 0 hides the bar.
+
+The stacking tile can be one of the room, of your inventory or of the Builders Club. Choose which in the settings of the plugin. It has to
+cover the whole furni. With Z, what is placed this way gets its height even where you may not edit the wired.

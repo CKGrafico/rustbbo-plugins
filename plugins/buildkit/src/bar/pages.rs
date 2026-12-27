@@ -16,6 +16,17 @@ pub struct Entry {
 struct Page {
     name: String,
     slots: Vec<Option<Entry>>,
+    /// Whether it has a second row.
+    is_expanded: bool,
+}
+
+/// The last page that was emptied or deleted, as it was.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Lost {
+    at: usize,
+    page: Page,
+    /// Whether the ones after it took its place.
+    is_deleted: bool,
 }
 
 /// The pages of the bar, and the one that is open.
@@ -23,16 +34,39 @@ struct Page {
 pub struct Pages {
     all: Vec<Page>,
     open: usize,
+    #[skip]
+    lost: Option<Lost>,
 }
 
 impl Page {
     fn is_empty(&self) -> bool {
-        self.name.is_empty() && self.slots.iter().all(Option::is_none)
+        self.name.is_empty() && self.has_nothing()
+    }
+
+    fn has_nothing(&self) -> bool {
+        self.slots.iter().all(Option::is_none)
     }
 }
 
 impl Pages {
-    pub const SLOTS: usize = 9;
+    /// The slots of a row.
+    pub const ROW: usize = 9;
+    const MOST_SLOTS: usize = 2 * Self::ROW;
+
+    /// How many slots the open page shows.
+    pub fn slots_shown(&self) -> usize {
+        if self.is_expanded() { Self::MOST_SLOTS } else { Self::ROW }
+    }
+
+    pub fn is_expanded(&self) -> bool {
+        self.all.get(self.open).is_some_and(|page| page.is_expanded)
+    }
+
+    /// Adds a second row to the open page, or hides it. What it has is kept.
+    pub fn expand_or_collapse(&mut self) {
+        let page = self.page();
+        page.is_expanded = !page.is_expanded;
+    }
 
     fn page(&mut self) -> &mut Page {
         if self.all.len() <= self.open {
@@ -41,13 +75,14 @@ impl Pages {
         &mut self.all[self.open]
     }
 
-    /// The name the player gave to the open page.
-    pub fn name(&self) -> Option<&str> {
-        self.all.get(self.open).map(|page| page.name.as_str()).filter(|name| !name.is_empty())
+    /// The name the player gave to a page.
+    pub fn name_of(&self, at: usize) -> Option<&str> {
+        self.all.get(at).map(|page| page.name.as_str()).filter(|name| !name.is_empty())
     }
 
-    pub fn number(&self) -> usize {
-        self.open + 1
+    /// The place of the open page.
+    pub fn open(&self) -> usize {
+        self.open
     }
 
     pub fn count(&self) -> usize {
@@ -58,26 +93,19 @@ impl Pages {
         self.page().name = name;
     }
 
-    /// Whether the next page is a new one.
-    pub fn grows(&self) -> bool {
-        self.number() == self.count() && self.count() < MOST_PAGES
+    pub fn can_grow(&self) -> bool {
+        self.count() < MOST_PAGES
     }
 
-    pub fn next(&mut self) {
-        if self.grows() {
-            self.page();
-            self.all.push(Page::default());
-        }
-        self.open = self.number() % self.count();
+    /// Adds a page after the others, and opens it.
+    pub fn add(&mut self) {
+        self.page();
+        self.all.push(Page::default());
+        self.open = self.all.len() - 1;
     }
 
-    /// Goes back, and forgets the page it leaves when it was the last one and had nothing.
-    pub fn back(&mut self) {
-        let is_unused = self.all.len() > 1 && self.number() == self.count() && self.all[self.open].is_empty();
-        if is_unused {
-            self.all.pop();
-        }
-        self.open = self.open.checked_sub(1).unwrap_or(self.count() - 1);
+    pub fn turn_to(&mut self, at: usize) {
+        self.open = at.min(self.count() - 1);
     }
 
     pub fn entry(&self, slot: usize) -> Option<&Entry> {
@@ -89,12 +117,12 @@ impl Pages {
     }
 
     pub fn free(&self) -> Option<usize> {
-        (0..Self::SLOTS).find(|&slot| self.entry(slot).is_none())
+        (0..self.slots_shown()).find(|&slot| self.entry(slot).is_none())
     }
 
     fn slots(&mut self) -> &mut Vec<Option<Entry>> {
         let slots = &mut self.page().slots;
-        slots.resize_with(Self::SLOTS, || None);
+        slots.resize_with(Self::MOST_SLOTS, || None);
         slots
     }
 
@@ -108,5 +136,133 @@ impl Pages {
 
     pub fn swap(&mut self, one: usize, other: usize) {
         self.slots().swap(one, other);
+    }
+
+    /// Whether the open page has furni to take off.
+    pub fn can_be_emptied(&self) -> bool {
+        self.all.get(self.open).is_some_and(|page| !page.has_nothing())
+    }
+
+    /// Whether there is something to delete: any page but an only one without furni and without name.
+    pub fn can_be_deleted(&self) -> bool {
+        self.count() > 1 || self.all.first().is_some_and(|page| !page.is_empty())
+    }
+
+    pub fn can_be_undone(&self) -> bool {
+        self.lost.is_some()
+    }
+
+    /// Takes off every furni of the open page. It keeps its name.
+    pub fn empty(&mut self) {
+        let (name, is_expanded) = (self.page().name.clone(), self.page().is_expanded);
+        let page = std::mem::replace(self.page(), Page { name, is_expanded, ..Page::default() });
+        self.lost = Some(Lost { at: self.open, page, is_deleted: false });
+    }
+
+    /// Deletes the open page. The ones after it take its place, and there is always one.
+    pub fn delete(&mut self) {
+        let is_deleted = self.count() > 1;
+        let page = if is_deleted { self.all.remove(self.open) } else { std::mem::take(self.page()) };
+        self.lost = Some(Lost { at: self.open, page, is_deleted });
+        self.open = self.open.min(self.count() - 1);
+    }
+
+    /// Brings back the last page that was emptied or deleted, beside the one that is now in its place if that has furni. Whether there was
+    /// room for it.
+    pub fn undo(&mut self) -> bool {
+        let Some(Lost { at, page, is_deleted }) = self.lost.take() else { return false };
+        let (at, count) = (at.min(self.all.len()), self.all.len());
+        match self.all.get_mut(at) {
+            Some(now) if !is_deleted && now.has_nothing() => *now = page,
+            _ if count < MOST_PAGES => self.all.insert(at, page),
+            _ => {
+                self.lost = Some(Lost { at, page, is_deleted });
+                return false;
+            }
+        }
+        self.open = at;
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn with(names: &[&str]) -> Pages {
+        let mut pages = Pages::default();
+        for (at, name) in names.iter().enumerate() {
+            if at > 0 {
+                pages.add();
+            }
+            pages.rename((*name).to_owned());
+            pages.put(3, Entry { class: format!("chair_{name}"), ..Entry::default() });
+        }
+        pages
+    }
+
+    fn names(pages: &Pages) -> Vec<&str> {
+        pages.all.iter().map(|page| page.name.as_str()).collect()
+    }
+
+    #[test]
+    fn an_emptied_page_keeps_its_name_and_comes_back_whole() {
+        let mut pages = with(&["a", "b"]);
+        let before = pages.all.clone();
+        pages.empty();
+        assert_eq!((names(&pages), pages.entry(3), pages.can_be_emptied()), (vec!["a", "b"], None, false));
+        assert!(pages.undo() && !pages.can_be_undone());
+        assert_eq!(pages.all, before);
+    }
+
+    #[test]
+    fn a_deleted_page_comes_back_to_its_place() {
+        let mut pages = with(&["a", "b", "c"]);
+        let before = pages.all.clone();
+        pages.turn_to(1);
+        pages.delete();
+        assert_eq!((names(&pages), pages.name_of(pages.open())), (vec!["a", "c"], Some("c")));
+        pages.turn_to(0);
+        assert!(pages.undo());
+        assert_eq!((&pages.all, pages.name_of(pages.open())), (&before, Some("b")));
+        pages.turn_to(2);
+        pages.delete();
+        assert_eq!(pages.name_of(pages.open()), Some("b"), "the one before is open when it was the last one");
+    }
+
+    #[test]
+    fn a_page_has_nine_slots_until_it_is_expanded_and_keeps_what_it_hides() {
+        let mut pages = Pages::default();
+        for slot in 0..Pages::ROW {
+            pages.put(slot, Entry::default());
+        }
+        assert_eq!((pages.slots_shown(), pages.free()), (9, None));
+        pages.expand_or_collapse();
+        assert_eq!((pages.slots_shown(), pages.free()), (18, Some(9)));
+        pages.put(12, Entry::default());
+        pages.add();
+        assert!(!pages.is_expanded(), "each page has its own");
+        pages.turn_to(0);
+        pages.expand_or_collapse();
+        assert_eq!((pages.slots_shown(), pages.entry(12).is_some()), (9, true));
+    }
+
+    #[test]
+    fn the_only_page_is_left_as_new() {
+        let mut pages = with(&["a"]);
+        pages.delete();
+        assert_eq!((pages.count(), pages.name_of(pages.open()), pages.can_be_deleted()), (1, None, false));
+        assert!(pages.undo() && pages.name_of(pages.open()) == Some("a") && pages.count() == 1);
+    }
+
+    #[test]
+    fn what_was_done_after_is_not_lost_when_it_is_undone() {
+        let mut pages = with(&["a"]);
+        pages.empty();
+        pages.put(0, Entry { class: "lamp".into(), ..Entry::default() });
+        assert!(pages.undo());
+        assert_eq!((pages.count(), pages.entry(3).map(|entry| entry.class.as_str())), (2, Some("chair_a")));
+        pages.turn_to(1);
+        assert_eq!(pages.entry(0).map(|entry| entry.class.as_str()), Some("lamp"));
     }
 }

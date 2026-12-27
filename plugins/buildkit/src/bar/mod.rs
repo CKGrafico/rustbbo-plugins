@@ -1,11 +1,14 @@
 mod height;
 mod pages;
+mod ruler;
+mod stacker;
 mod states;
 
 use plugins::prelude::*;
 
 use height::FixedHeight;
 use pages::{Entry, Pages};
+use stacker::{Stacker, Wait};
 use states::States;
 
 const LONGEST_NAME: u32 = 14;
@@ -17,9 +20,19 @@ const MOST_LOOKS: u8 = 3;
 const CHOOSER_COLUMNS: u32 = 6;
 const CHOOSER_HEIGHT: u32 = 260;
 const MOST_SHOWN: usize = 180;
-const FULL: &str = "This page is full";
+const FULL: &str = "This group is full";
 const MOST_LENT: usize = 100;
 const MORE: &str = "There are more. Search by name";
+/// How long the hotel may take to answer.
+const PATIENCE: Duration = Duration::from_secs(5);
+/// How long it may take to bring a stacking tile.
+const LONG_PATIENCE: Duration = Duration::from_secs(12);
+/// How long the inventory may take to come. The ones with many furni need it.
+const LONGEST_PATIENCE: Duration = Duration::from_secs(90);
+/// When the state of what has been placed is looked at again.
+const SECOND_LOOK: Duration = Duration::from_millis(1500);
+/// How long the stacking tile waits for another furni.
+const REST: Duration = Duration::from_secs(1);
 
 /// Whether the furni of the slot in use goes already with the pointer.
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -39,6 +52,14 @@ pub struct QuickBar {
     is_in_menu: bool,
     pages: Pages,
     height: FixedHeight,
+    stacker: Stacker,
+    /// Whether the furni under the pointer are measured.
+    #[skip]
+    is_measuring: bool,
+    #[skip]
+    patience: Timer,
+    #[skip]
+    second_look: Timer,
     #[skip]
     active: Option<usize>,
     #[skip]
@@ -48,6 +69,9 @@ pub struct QuickBar {
     /// The slot whose menu is open.
     #[skip]
     changing: Option<usize>,
+    /// Whether the menu of the page is open.
+    #[skip]
+    is_page_open: bool,
     /// The slot the player chooses a furni for.
     #[skip]
     choosing: Option<usize>,
@@ -84,6 +108,14 @@ fn beside<T: Copy + PartialEq>(all: &[T], now: Option<T>, way: Way) -> Option<T>
 enum Way {
     Back,
     On,
+}
+
+/// What can be done with a whole page.
+#[derive(Debug, Clone, Copy)]
+enum PageChange {
+    Empty,
+    Delete,
+    Undo,
 }
 
 /// Something between two arrows, and the one the player has clicked.
@@ -138,13 +170,21 @@ fn draw_states(ui: &mut Ui, entry: &mut Entry, states: &[i32]) {
 #[events]
 impl Events for QuickBar {
     fn room_left(&mut self) {
+        self.patience.stop();
+        self.second_look.stop();
+        self.stacker.leave_room();
+        self.height.use_stacking_tile(false);
         self.height.free();
         self.states.forget();
     }
 
     fn place_furni(&mut self, place: &mut PlaceFurni) {
-        self.height.placing(place);
         self.states.placing(place);
+        if self.stacker.takes(place, self.height.fixed()) {
+            self.go_on();
+        } else {
+            self.height.placing(place);
+        }
     }
 
     fn move_furni(&mut self, moved: &mut MoveFurni) {
@@ -153,22 +193,109 @@ impl Events for QuickBar {
 
     fn furni_added(&mut self, added: &FurniAdded) {
         self.height.placed(&added.furni);
-        self.states.placed(&added.furni);
+        if self.states.placed(&added.furni) {
+            self.second_look.after(SECOND_LOOK, |bar: &mut Self| bar.states.ask());
+        }
+        if self.stacker.added(&added.furni) {
+            self.go_on();
+        }
+    }
+
+    fn inventory_loaded(&mut self, loaded: &InventoryLoaded) {
+        if loaded.part == Belongings::Furni && self.stacker.loaded() {
+            self.go_on();
+        }
+    }
+
+    fn wired_variables(&mut self, _: &WiredVariables) {
+        self.states.ask();
     }
 
     fn furni_moved(&mut self, moved: &FurniMoved) {
         self.height.moved(&moved.furni);
+        if self.stacker.moved(&moved.furni) {
+            self.wait(Wait::Hotel);
+        }
     }
 }
 
 impl QuickBar {
     pub fn draw_options(&mut self, ui: &mut Ui) {
         if ui.toggle("Quick bar", &mut self.is_shown).changed() && !self.is_shown {
-            self.leave();
-            self.height.free();
+            self.hide();
         }
         if self.is_shown {
-            ui.toggle("\"Add to the bar\" in the menu of furni", &mut self.is_in_menu);
+            ui.choice("Stacking tile", &mut self.stacker.source).tip("Which one is used to place on anything");
+        }
+    }
+
+    fn hide(&mut self) {
+        self.leave();
+        self.stop_stacking();
+        self.height.free();
+        self.is_measuring = false;
+    }
+
+    fn stop_stacking(&mut self) {
+        self.stacker.turn_off();
+        self.height.use_stacking_tile(false);
+    }
+
+    /// Begins to place furni where the hotel does not let them be, or stops.
+    fn turn_stacking(&mut self) {
+        if self.stacker.is_on() {
+            self.stop_stacking();
+        } else if Room.can_build() {
+            self.stacker.turn_on();
+            self.height.use_stacking_tile(true);
+        } else {
+            Notifications.show("You cannot move the furni of this room");
+        }
+    }
+
+    fn go_on(&mut self) {
+        if let Some(wait) = self.stacker.go_on() {
+            self.wait(wait);
+        }
+    }
+
+    fn wait(&mut self, wait: Wait) {
+        match wait {
+            Wait::Hotel => self.patience.after(PATIENCE, Self::lose_patience),
+            Wait::Tile => self.patience.after(LONG_PATIENCE, Self::lose_patience),
+            Wait::Inventory => self.patience.after(LONGEST_PATIENCE, Self::lose_patience),
+            Wait::Player => self.patience.after(REST, |bar: &mut Self| bar.stacker.put_back()),
+        }
+    }
+
+    fn lose_patience(&mut self) {
+        if self.stacker.lose_patience() {
+            Notifications.show("The hotel did not let them be placed there");
+        }
+    }
+
+    fn draw_stacking(&mut self, ui: &mut Ui) {
+        if !Room.can_build() {
+            return;
+        }
+        let icon = if self.stacker.is_on() { image!("stack_on.png") } else { image!("stack.png") };
+        if ui.image(icon).tip("Place on anything (Alt + G)").clicked() {
+            self.turn_stacking();
+        }
+    }
+
+    /// Whether the menu of the furni of the room has the option to add them.
+    fn draw_adding(&mut self, ui: &mut Ui) {
+        let icon = if self.is_in_menu { image!("add_on.png") } else { image!("add.png") };
+        if ui.image(icon).tip("\"Add to the bar\" in the menu of furni").clicked() {
+            self.is_in_menu = !self.is_in_menu;
+        }
+    }
+
+    fn draw_measuring(&mut self, ui: &mut Ui) {
+        let icon = if self.is_measuring { image!("measure_on.png") } else { image!("measure.png") };
+        if ui.image(icon).tip("Height of the furni under the pointer (Alt + R)").clicked() {
+            self.is_measuring = !self.is_measuring;
         }
     }
 
@@ -186,6 +313,8 @@ impl QuickBar {
         let Some(entry) = self.pages.entry(slot) else { return };
         if entry.is_lent {
             Inventory.place_many_lent(&entry.class);
+        } else if Inventory.count(&entry.class) == 0 && !Inventory.is_loaded(Belongings::Furni) {
+            return Notifications.show("Your inventory is still loading");
         } else {
             Inventory.place_many(&entry.class);
         }
@@ -229,8 +358,14 @@ impl QuickBar {
         let Some(entry) = self.pages.entry(slot) else {
             return ui.slot(number).label(number).tip("Add a furni").touched();
         };
-        let shown = ui.slot(number).label(number).furni(&entry.class).color(entry.look.color).active([self.active, self.changing].contains(&Some(slot)));
-        let shown = shown.tip(format!("{} (Alt + {number})", entry.name));
+        let shown = ui
+            .slot(number)
+            .label(number)
+            .furni(&entry.class)
+            .color(entry.look.color)
+            .active([self.active, self.changing].contains(&Some(slot)));
+        let has_key = slot < Pages::ROW;
+        let shown = shown.tip(if has_key { format!("{} (Alt + {number})", entry.name) } else { entry.name.clone() });
         match entry.is_lent {
             true if Inventory.is_lent(&entry.class) => shown.mark(image!("helmet.png")).touched(),
             true => shown.count(0).touched(),
@@ -266,34 +401,98 @@ impl QuickBar {
         }
     }
 
-    fn draw_pages(&mut self, ui: &mut Ui) {
-        ui.group("", |ui| {
-            let mut name = self.pages.name().unwrap_or_default().to_owned();
-            let number = self.pages.number();
-            let is_written = ui.id(number, |ui| {
-                let field = ui.input("", &mut name).placeholder(format!("Page {number}")).longest(LONGEST_NAME);
-                field.tip("Name of the page").changed()
-            });
-            if is_written {
-                self.pages.rename(name);
+    /// One tab for each group: the open one, where its name is written, and the others behind.
+    fn draw_groups(&mut self, ui: &mut Ui) {
+        let mut wanted = None;
+        for at in 0..self.pages.count() {
+            if at == self.pages.open() {
+                ui.group("", |ui| self.draw_open_group(ui, at));
+                self.is_page_open |= ui.right_clicked();
+                self.draw_page_menu(ui);
+                continue;
             }
-            if self.pages.count() > 1 {
-                if ui.image(image!("left.png")).tip("Previous page").clicked() {
-                    self.pages.back();
-                    self.active = None;
+            let name = self.pages.name_of(at).map_or_else(|| format!("Group {}", at + 1), str::to_owned);
+            if ui.id(at, |ui| ui.tab_behind(name)).clicked() {
+                wanted = Some((at, false));
+            }
+            if ui.right_clicked() {
+                wanted = Some((at, true));
+            }
+        }
+        if let Some((at, has_menu)) = wanted {
+            self.leave();
+            self.changing = None;
+            self.pages.turn_to(at);
+            self.is_page_open = has_menu;
+        }
+    }
+
+    fn draw_open_group(&mut self, ui: &mut Ui, at: usize) {
+        let mut name = self.pages.name_of(at).unwrap_or_default().to_owned();
+        let is_written = ui.id(at, |ui| {
+            let field = ui.input("", &mut name).placeholder(format!("Group {}", at + 1)).longest(LONGEST_NAME);
+            field.tip("Name of the group. Right click for more").changed()
+        });
+        if is_written {
+            self.pages.rename(name);
+        }
+        let rows = if self.pages.is_expanded() {
+            ui.image(image!("collapse.png")).tip("Leave 9 slots. What the others have is kept")
+        } else {
+            ui.image(image!("expand.png")).tip("Expand to 18 slots")
+        };
+        if rows.clicked() {
+            self.leave();
+            self.changing = None;
+            self.pages.expand_or_collapse();
+        }
+        if self.pages.can_grow() && ui.image(image!("plus.png")).tip("Add a group").clicked() {
+            self.leave();
+            self.changing = None;
+            self.pages.add();
+        }
+    }
+
+    /// What can be done with the whole page. It is only seen with a right click, not to lose one by mistake.
+    fn draw_page_menu(&mut self, ui: &mut Ui) {
+        let mut chosen = None;
+        let mut is_open = self.is_page_open;
+        ui.popup(&mut is_open, |ui| {
+            let options = [
+                (image!("page_empty.png"), "Empty the group", PageChange::Empty, self.pages.can_be_emptied()),
+                (image!("page_delete.png"), "Delete the group", PageChange::Delete, self.pages.can_be_deleted()),
+                (image!("page_undo.png"), "Undo", PageChange::Undo, self.pages.can_be_undone()),
+            ];
+            let possible: Vec<_> = options.into_iter().filter(|&(.., is_possible)| is_possible).collect();
+            if possible.is_empty() {
+                ui.text("This group is empty").small();
+            }
+            for (icon, label, change, _) in possible {
+                let option = ui.id(label, |ui| {
+                    ui.row(|ui| {
+                        ui.image(icon);
+                        ui.text(label);
+                    })
+                });
+                if option.clicked() {
+                    chosen = Some(change);
                 }
-                ui.text(format!("{}/{}", self.pages.number(), self.pages.count())).small();
-            }
-            let next = if self.pages.grows() {
-                ui.image(image!("plus.png")).tip("Add a page")
-            } else {
-                ui.image(image!("right.png")).tip("Next page")
-            };
-            if next.clicked() {
-                self.pages.next();
-                self.active = None;
             }
         });
+        self.is_page_open = is_open && chosen.is_none();
+        if let Some(change) = chosen {
+            self.change_page(change);
+        }
+    }
+
+    fn change_page(&mut self, change: PageChange) {
+        self.leave();
+        match change {
+            PageChange::Empty => self.pages.empty(),
+            PageChange::Delete => self.pages.delete(),
+            PageChange::Undo if !self.pages.undo() => Notifications.show("There are already 9 groups. Delete one first"),
+            PageChange::Undo => {}
+        }
     }
 
     fn draw_own(&self, ui: &mut Ui) -> Option<(FurniClass, bool)> {
@@ -391,16 +590,37 @@ impl QuickBar {
             ui.title(format!("{} - Esc to stop", entry.name));
         }
         let mut touched = None;
-        for slot in 0..Pages::SLOTS {
-            if let Some(touch) = self.draw_slot(ui, slot) {
-                touched = Some((slot, touch));
+        ui.grid(Pages::ROW as u32, |ui| {
+            for slot in 0..self.pages.slots_shown() {
+                if let Some(touch) = self.draw_slot(ui, slot) {
+                    touched = Some((slot, touch));
+                }
+                self.draw_menu(ui, slot);
             }
-            self.draw_menu(ui, slot);
-        }
-        self.draw_pages(ui);
-        self.height.draw(ui);
+        });
+        self.draw_groups(ui);
+        ui.separator();
+        ui.column(|ui| {
+            self.draw_stacking(ui);
+            self.draw_measuring(ui);
+        });
+        ui.column(|ui| {
+            self.height.draw_button(ui);
+            self.draw_adding(ui);
+        });
+        self.height.draw_field(ui);
         if let Some((slot, touch)) = touched {
             self.follow(slot, touch);
+        }
+    }
+
+    #[overlay(if self.is_shown && self.is_measuring)]
+    fn ruler(&mut self, over: &mut Overlay) {
+        if Inventory.carried().is_some() || Furniture.carried_spot().is_some() {
+            return;
+        }
+        if let Some(furni) = Furniture.under_pointer() {
+            ruler::measure(over, &furni);
         }
     }
 
@@ -434,6 +654,18 @@ impl QuickBar {
         self.height.turn();
     }
 
+    /// Places furni also where the hotel does not let them be, with a stacking tile, or stops.
+    #[key(Modifier::Alt, Key::G, if self.is_shown)]
+    fn place_on_anything(&mut self) {
+        self.turn_stacking();
+    }
+
+    /// Shows how high the furni under the pointer is, or stops.
+    #[key(Modifier::Alt, Key::R, if self.is_shown)]
+    fn measure(&mut self) {
+        self.is_measuring = !self.is_measuring;
+    }
+
     /// Raises the fixed height.
     #[key(Modifier::Alt, Key::Up, if self.height.fixed().is_some())]
     fn raise(&mut self) {
@@ -451,8 +683,7 @@ impl QuickBar {
     fn show_or_hide(&mut self) {
         self.is_shown = !self.is_shown;
         if !self.is_shown {
-            self.leave();
-            self.height.free();
+            self.hide();
             Notifications.show("Quick bar hidden. The same key shows it again");
         }
     }

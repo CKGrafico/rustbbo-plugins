@@ -69,20 +69,27 @@ fn a_furni_of_the_bar_is_turned_with_the_right_button() {
     let mut client = with_a_throne();
     client.when(|| Furniture.states("throne"), vec![0, 1]);
     client.room_is_mine();
+    client.when(|| Wired.variables(), Vec::new());
     client.open(QuickBar::BAR).right_click_slot(1);
     client.open(QuickBar::BAR).row("throne").click("right.png");
     client.open(QuickBar::BAR).click_slot(102);
     assert!(client.open(QuickBar::BAR).slot(102).is_active);
     let look = FurniLook { direction: Some(Direction::East), state: Some(1), color: None };
     client.open(QuickBar::BAR).click_slot(1);
-    assert!(client.did(|| Furniture.carry_like(look)));
-    client.when(|| Wired.variables(), Vec::new());
+    assert!(client.did(|| Furniture.carry_like(look)) && client.did(|| Wired.ask_variables()));
     let throne = placed(&mut client, "throne");
     assert!(!client.did(|| throne.set_wired_value("@state", 1)), "the hotel has not said the variables of the room");
-    let state = WiredVariable { name: "@state".into(), holder: Holder::Furni, has_value: true };
-    client.when(|| Wired.variables(), vec![state]);
-    let throne = placed(&mut client, "throne");
-    assert!(client.did(|| throne.set_wired_value("@state", 1)));
+    let variables = vec![WiredVariable { name: "@state".into(), holder: Holder::Furni, has_value: true }];
+    client.when(|| Wired.variables(), variables.clone());
+    client.happens(WiredVariables { variables });
+    assert!(client.did(|| throne.set_wired_value("@state", 1)), "it waited for them");
+    let other = placed(&mut client, "throne");
+    client.forget();
+    client.wait(SECOND_LOOK);
+    assert!(client.did(|| other.set_wired_value("@state", 1)), "the hotel has not changed it");
+    client.forget();
+    client.wait(SECOND_LOOK);
+    assert!(!client.did(|| other.set_wired_value("@state", 1)), "it does not insist for ever");
 }
 
 #[test]
@@ -98,15 +105,30 @@ fn slots_are_ordered_and_emptied() {
 }
 
 #[test]
-fn a_page_has_its_own_furni_and_name() {
+fn a_group_has_its_own_furni_and_name_and_opens_with_its_tab() {
     let mut client = with_a_throne();
-    client.open(QuickBar::BAR).write("Page 1", "Walls");
+    client.open(QuickBar::BAR).write("Group 1", "Walls");
     let mut bar = client.open(QuickBar::BAR);
-    assert_eq!(bar.value("Page 1"), "Walls");
+    assert_eq!(bar.value("Group 1"), "Walls");
     bar.click("plus.png");
-    assert!(bar.shows("2/2") && bar.slot(1).picture.is_none());
-    bar.click("left.png");
+    assert!(bar.shows("Walls") && bar.shows("Group 2") && bar.slot(1).picture.is_none());
+    bar.click("Walls");
     assert_eq!(bar.slot(1).picture, shown("throne"));
+    bar.right_click("Group 2");
+    assert!(bar.shows("Delete the group") && bar.slot(1).picture.is_none(), "it opens with its menu");
+}
+
+#[test]
+fn a_group_is_expanded_with_a_second_row() {
+    let mut client = with_a_throne();
+    let mut bar = client.open(QuickBar::BAR);
+    assert!(!bar.shows("18"));
+    bar.click("expand.png").move_slot(1, 18);
+    assert_eq!((bar.slot(1).picture, bar.slot(18).picture), (None, shown("throne")));
+    bar.click("collapse.png");
+    assert!(!bar.shows("18"));
+    bar.click("expand.png");
+    assert_eq!(bar.slot(18).picture, shown("throne"), "it was only hidden");
 }
 
 #[test]
@@ -137,17 +159,14 @@ fn the_furni_of_the_builders_club_have_no_number() {
 }
 
 #[test]
-fn there_are_up_to_nine_pages_and_the_last_one_goes_when_it_is_not_used() {
+fn there_are_up_to_nine_groups() {
     let mut client = with_a_throne();
     let mut bar = client.open(QuickBar::BAR);
-    for page in 2..=9 {
+    for group in 2..=9 {
         bar.click("plus.png");
-        assert!(bar.shows(&format!("{page}/{page}")));
+        assert!(bar.shows(&format!("Group {group}")));
     }
-    bar.click("right.png");
-    assert!(bar.shows("1/9"));
-    bar.click("left.png").click("left.png");
-    assert!(bar.shows("8/8"));
+    assert!(!bar.shows("plus.png"));
 }
 
 #[test]
@@ -165,8 +184,52 @@ fn the_menu_of_a_furni_has_the_bar_only_when_the_player_wants() {
     let mut client = with_a_throne();
     let lamp = client.room_has("lamp");
     assert_eq!(client.menu_of(&lamp), ["Add to the bar"]);
-    client.open(BuildKit::OPTIONS).toggle("\"Add to the bar\" in the menu of furni");
+    client.open(QuickBar::BAR).click("add_on.png");
     assert!(client.menu_of(&lamp).is_empty());
+}
+
+#[test]
+fn the_ruler_says_how_high_the_furni_under_the_pointer_is() {
+    let mut client = with_a_throne();
+    let furni = Furni { tile: Some((4, 7).into()), height: 2.25, ..client.room_has("throne") };
+    let spot = CarriedSpot { class: furni.class.clone(), tile: (4, 7).into(), direction: Direction::North, height: 1.5, fits: true };
+    client.when(|| Furniture.under_pointer(), Some(furni));
+    client.when(|| Camera.zoom(), Zoom::Double);
+    client.when(|| Camera.is_mirrored(), false);
+    assert!(!client.draws("2.25"));
+    client.open(QuickBar::BAR).click("measure.png");
+    assert!(client.draws("2.25"));
+    client.when(|| Furniture.carried_spot(), Some(spot));
+    assert!(!client.draws("2.25"), "nothing is in the way of what is being placed");
+    client.when(|| Furniture.carried_spot(), None::<CarriedSpot>);
+    client.press_with(Modifier::Alt, Key::R);
+    assert!(!client.draws("2.25"));
+}
+
+#[test]
+fn a_page_is_emptied_with_the_right_button_and_can_come_back() {
+    let mut client = with_a_throne();
+    assert!(!client.open(QuickBar::BAR).shows("Empty the group"), "it is hidden");
+    client.open(QuickBar::BAR).right_click("Group 1").click("Empty the group");
+    assert_eq!(client.open(QuickBar::BAR).slot(1).picture, None);
+    assert!(!client.open(QuickBar::BAR).shows("Empty the group"), "it closes");
+    client.open(QuickBar::BAR).right_click("Group 1");
+    assert!(!client.open(QuickBar::BAR).shows("Empty the group"), "only what can be done is offered");
+    client.open(QuickBar::BAR).click("Undo");
+    assert_eq!(client.open(QuickBar::BAR).slot(1).picture, shown("throne"));
+    client.open(QuickBar::BAR).right_click("Group 1").click("Delete the group");
+    assert_eq!(client.open(QuickBar::BAR).slot(1).picture, None);
+}
+
+#[test]
+fn a_furni_is_not_taken_until_the_inventory_is_here() {
+    let mut client = Client::with(BuildKit::default());
+    let class = client.room_has("throne").class;
+    client.open(QuickBar::BAR).drop_on_slot(1, Carried::Furni(class));
+    client.when(|| Inventory.is_loaded(Belongings::Furni), false);
+    client.open(QuickBar::BAR).click_slot(1);
+    assert!(client.did(|| Notifications.show("Your inventory is still loading")));
+    assert!(!client.did(|| Inventory.place_many("throne")));
 }
 
 fn placed(client: &mut Client<BuildKit>, class: &str) -> Furni {
