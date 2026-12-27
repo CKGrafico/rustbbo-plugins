@@ -1,0 +1,48 @@
+[package]
+name = "buildkit"
+version = "1.0.0"
+edition = "2024"
+authors = ["cebolla1"]
+publish = false
+
+[package.metadata.plugin]
+icon = "icon.png"
+category = "building"
+name = { en = "BuildKit" }
+description = { en = "Move, raise and turn furni, and keep the ones you use most in a bar", es = "Mueve, sube y gira furnis, y guarda en una barra los que más usas" }
+
+[package.metadata.plugin.details]
+en = """
+Select a furni to see its ID, position, height, rotation and state. You can change them where you can edit the wired.
+
+In the bar, click a furni to place several in a row, or drag it to place one. Right click it to turn it, choose its state or take it off the bar. The state is changed where you can edit the wired.
+
+Click the Z of the bar and write a height. What you place or move stays at it. With a furni selected, it begins with its height."""
+es = """
+Selecciona un furni para ver su ID, posición, altura, rotación y estado. Puedes cambiarlos donde puedas editar los wired.
+
+En la barra, haz clic en un furni para colocar varios seguidos, o arrástralo para colocar uno. Con un clic derecho puedes girarlo, elegir su estado o quitarlo de la barra. El estado cambia donde puedas editar los wired.
+
+Haz clic en la Z de la barra y escribe una altura. Lo que coloques o muevas queda a ella. Con un furni seleccionado, empieza con la suya."""
+
+[package.metadata.plugin.permissions]
+clipboard = { en = "To copy the ID of a furni when you click it", es = "Para copiar el ID de un furni cuando haces clic en él" }
+inventory = { en = "To show in the quick bar how many you have of each furni", es = "Para mostrar en la barra rápida cuántos tienes de cada furni" }
+use_inventory = { en = "To place the furni of the quick bar you click or drag", es = "Para colocar los furnis de la barra rápida en los que haces clic o que arrastras" }
+furni = { en = "To give the fixed height to the furni you move", es = "Para dar la altura fija a los furnis que mueves" }
+wired = { en = "To move, raise, turn and change the furni you select, with its buttons", es = "Para mover, subir, girar y cambiar el furni que selecciones, con sus botones" }
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+plugins = { git = "https://github.com/michyaraque/rustbbo" }
+
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
