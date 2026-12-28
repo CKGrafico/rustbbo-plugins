@@ -100,7 +100,6 @@ pub(crate) struct Import {
     pub automatic: bool,
     pub terrain: crate::terrain::Terrain,
     direct: bool,
-    pub state_override: Option<(String, i32)>,
     preset: Preset,
     plan: Option<plan::Plan>,
     recipe: Recipe,
@@ -193,7 +192,6 @@ impl Import {
             automatic: false,
             terrain: Default::default(),
             direct: false,
-            state_override: None,
             preset,
             plan: None,
             recipe,
@@ -233,7 +231,7 @@ impl Import {
     }
 
     pub fn into_prepared(mut self) -> Option<Box<Prepared>> {
-        if self.replacement.is_some() || self.collect_confirmed || self.state_override.is_some() {
+        if self.replacement.is_some() || self.collect_confirmed {
             return None;
         }
         let bytes = self.validated.take()?;
@@ -439,7 +437,7 @@ impl Import {
         }
     }
 
-    pub fn tick(&mut self, club: &mut Club, style: Style) {
+    pub fn tick(&mut self, club: &mut Club, style: Style, details: &crate::preset::Details) {
         if let Some(deadline) = self.floor_wait {
             self.wait_for_floor(deadline);
             return;
@@ -469,6 +467,11 @@ impl Import {
             }
             self.track_handle();
         }
+        if self.replacement.is_some()
+            && let Some(run) = &mut self.run
+        {
+            run.check_replacement_state(&self.recipe, &mut self.preset, details);
+        }
         if let Err(why) = self.step(club) {
             match self.stage {
                 Stage::Check if self.using_saved_position() => {
@@ -495,7 +498,11 @@ impl Import {
                             return;
                         }
                     }
-                    Chat.notice(format!("Paste paused. {why}"));
+                    if self.replacement.is_some() {
+                        Chat.notice(format!("Replace paused. {why}"));
+                    } else {
+                        Chat.notice(format!("Paste paused. {why}"));
+                    }
                 }
                 Stage::Drop => {
                     if self.stopping_drop && !self.temporary {
@@ -505,11 +512,8 @@ impl Import {
                         self.finish(true);
                         self.message.push_str(&format!(" {why}"));
                     } else {
-                        self.message = if self.dropping.take().is_some_and(|t| t.sent()) {
-                            "Placement wasn't confirmed. Check the room first.".into()
-                        } else {
-                            why
-                        };
+                        self.dropping = None;
+                        self.message = why;
                     }
                 }
                 _ => {
@@ -544,18 +548,6 @@ impl Import {
                 let r = self.reader.as_mut().unwrap();
                 if r.batch()? {
                     self.preset = std::mem::take(&mut r.preset);
-                    if let Some((code, state)) = &self.state_override {
-                        let mut matched = false;
-                        for item in &mut self.preset.furni {
-                            if item.class_name == *code {
-                                item.state = Some(state.to_string());
-                                matched = true;
-                            }
-                        }
-                        if !matched {
-                            return Err(format!("No {code} in this save. Check Placing tools."));
-                        }
-                    }
                     if !self.keep_links {
                         self.preset.forget_outside();
                     }

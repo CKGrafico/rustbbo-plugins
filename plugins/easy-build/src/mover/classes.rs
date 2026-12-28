@@ -1,6 +1,6 @@
 //! The same class filter applies to individual clicks, stacks and areas.
 //! Keep previously picked pieces so editing a name is reversible.
-use super::{LIMIT, Mode, Mover, SELECTED, Selection};
+use super::{HIGHLIGHT_LIMIT, Mode, Mover, PAINT_LIMIT, SELECTED, Selection};
 use crate::filter::ClassFilter;
 use plugins::prelude::*;
 
@@ -27,14 +27,14 @@ impl Mover {
     }
 
     pub(super) fn refilter(&mut self, filter: &ClassFilter) {
+        self.pending_filter = false;
         self.marks.take();
         let allows = filter.matcher(if self.copying() {
             filter.for_copy
         } else {
             filter.for_move
         });
-        let capped = !self.copying() && !self.edit.whole;
-        let mut next: Selection = self
+        let next: Selection = self
             .candidates
             .values()
             .filter(|f| {
@@ -45,32 +45,22 @@ impl Mover {
                         self.edit.height.allows(f.height)
                     }
             })
-            .take(if capped { LIMIT + 1 } else { usize::MAX })
             .map(|f| (f.id, f.clone()))
             .collect();
         self.message.clear();
-        // Do not silently operate on a truncated selection.
-        if capped && next.len() > LIMIT {
-            next.clear();
-            self.message =
-                format!("Select up to {LIMIT} items. Narrow the filter or return to Save.");
-        }
-        // Large copies have no Move limit. Bound the number of SDK paint calls.
-        let visible: std::collections::BTreeSet<_> = next.keys().take(LIMIT).copied().collect();
-        self.paints.retain(|id, _| {
-            if visible.contains(id) {
-                return true;
-            }
-            Things::OneFurni(*id).clean();
-            false
-        });
-        for id in visible {
-            self.paint(id, SELECTED);
-        }
+        self.highlight(
+            next.keys()
+                .take(HIGHLIGHT_LIMIT)
+                .map(|&id| (id, SELECTED))
+                .collect(),
+        );
         // Share selection and highlighting, but never send a wall item to
         // the tile planner or Copy's floor-only bounds calculation.
-        let (walls, floor): (Selection, Selection) =
-            next.into_iter().partition(|(id, _)| id.on_wall);
+        let (walls, floor): (Selection, Selection) = if next.keys().any(|id| id.on_wall) {
+            next.into_iter().partition(|(id, _)| id.on_wall)
+        } else {
+            (Selection::new(), next)
+        };
         if walls != self.edit.walls && !self.walls.running() {
             self.walls = Default::default();
         }
@@ -101,24 +91,20 @@ impl Mover {
             self.message = "No furniture here matches the filters.".into();
             return;
         }
-        let added = matching
-            .filter(|f| !self.selected.contains_key(&f.id))
-            .count();
-        if !self.copying()
-            && !self.edit.whole
-            && self.selected.len() + self.edit.walls.len() + added > LIMIT
-        {
-            self.message = format!("Select up to {LIMIT} pieces. Try filtering by class.");
-            return;
-        }
+        let remove = matching.all(|f| self.selected.contains_key(&f.id));
         self.rectangle = None;
         // A single visible click cannot affect another item's membership.
-        // Fall back to the full pass at the paint cap or after an oversized copy.
-        if floor.len() == 1 && self.selected.len() < LIMIT && self.candidates.len() <= LIMIT {
+        // Group paint needs to be recomputed if its membership changes.
+        if floor.len() == 1
+            && self.candidates.len() < PAINT_LIMIT
+            && !self.pending_filter
+            && !self.pending_paint
+            && self.grouped_rules.is_none()
+        {
             let f = floor.into_iter().next().unwrap();
             let id = f.id;
             self.message.clear();
-            if added == 0 {
+            if remove {
                 self.candidates.remove(&id);
                 self.selected.remove(&id);
                 if self.paints.remove(&id).is_some() {
@@ -132,13 +118,26 @@ impl Mover {
             return;
         }
         for f in floor {
-            if added == 0 {
+            if remove {
                 self.candidates.remove(&f.id);
             } else {
                 self.candidates.insert(f.id, f);
             }
         }
-        self.refilter(filter);
+        self.after_room_read(filter);
+    }
+
+    // Reading thousands of furniture records, filtering them and calculating
+    // room-wide paint rules each need their own WebAssembly execution budget.
+    pub(super) fn after_room_read(&mut self, filter: &ClassFilter) {
+        if self.candidates.len() > super::PAINT_LIMIT {
+            self.clear_visuals();
+            self.selected.clear();
+            self.edit.walls.clear();
+            self.pending_filter = true;
+        } else {
+            self.refilter(filter);
+        }
     }
 
     pub(super) fn picking_class(&self) -> bool {

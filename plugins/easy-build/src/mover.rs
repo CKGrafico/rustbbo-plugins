@@ -10,7 +10,9 @@ use crate::{club::Club, supply::Options};
 use acquire::Pending;
 mod classes;
 mod execution;
+mod highlights;
 pub(crate) mod inputs;
+mod large;
 mod levels;
 mod picker;
 mod plan;
@@ -32,8 +34,22 @@ use run::Run;
 use std::collections::BTreeMap;
 
 type Selection = BTreeMap<FurniId, Furni>;
-// Separate selection cap for room reads and the 500-mark overlay budget.
-const LIMIT: usize = 300;
+
+// Picking up or placing a nearby piece can switch a remaining item's state.
+// Only pickup and replacement identity checks may ignore that field.
+pub(crate) fn same_for_pickup(before: &Furni, now: &Furni) -> bool {
+    before.id == now.id
+        && before.class == now.class
+        && before.owner_id == now.owner_id
+        && before.owner == now.owner
+        && before.tile == now.tile
+        && before.height == now.height
+        && before.direction == now.direction
+}
+
+// Only the visual effects have budgets. Keep all selected IDs for operations.
+const HIGHLIGHT_LIMIT: usize = 5_000;
+const PAINT_LIMIT: usize = 2_000;
 const CYAN: Color = Color::rgb(73, 226, 243);
 const RED: Color = Color::rgb(243, 67, 62);
 
@@ -96,13 +112,15 @@ pub(crate) struct Mover {
     style: crate::style::Style,
     pub(crate) automatic: bool,
     duplicate: bool,
-    sliders: bool,
+    sliders_hidden: bool,
+    move_advanced: bool,
     quick: bool,
     tools_expanded: bool,
     tray: tray::Tray,
     room: Option<i32>,
     seen: Option<Duration>,
     mode: Mode,
+    mouse_tip_until: Option<Duration>,
     selected: Selection,
     edit: editing::Editor,
     batch: Option<editing::Batch>,
@@ -118,6 +136,11 @@ pub(crate) struct Mover {
     pub(crate) terrain: Terrain,
     ghosts: BTreeMap<FurniId, (GhostId, Ghost)>,
     paints: BTreeMap<FurniId, Paint>,
+    grouped_rules: Option<usize>,
+    pending_filter: bool,
+    pending_paint: bool,
+    next_ghost: Option<usize>,
+    large: Option<Box<large::Work>>,
     dirty: bool,
     marks: std::cell::OnceCell<Vec<(Tile, Color, u8)>>,
     drag_floor: Option<Vec<Furni>>,
@@ -184,9 +207,22 @@ impl Mover {
         self.mode = Mode::Aim;
     }
 
-    fn aim(&mut self) {
+    fn adjust_position(&mut self) {
         self.begin_preview();
-        self.rebuild();
+        // Keep the handles on the selection as the mouse leaves the panel.
+        self.mode = Mode::Adjust;
+        self.mouse_tip_until = Some(Clock.open_for() + Duration::from_secs(3));
+    }
+
+    fn aim(&mut self) {
+        let area = self.mode == Mode::AreaReady;
+        self.begin_preview();
+        if area {
+            // Keep the original handles still until a handle or tile is clicked.
+            self.mode = Mode::Adjust;
+        } else {
+            self.rebuild();
+        }
     }
 
     pub fn running(&self) -> bool {
@@ -199,6 +235,7 @@ impl Mover {
     pub fn capturing(&self) -> bool {
         !self.running()
             && self.mode != Mode::Idle
+            && (!self.wants_replace() || self.edit.draft.picking())
             && (self.mode != Mode::Ready
                 || self.edit.menu_active()
                 || self.picking_class()
@@ -208,6 +245,14 @@ impl Mover {
         self.mode.preview() && !self.running()
     }
     pub fn needs_steps(&self) -> bool {
+        if self.pending_filter
+            || self.pending_paint
+            || self.next_ghost.is_some()
+            || self.large.is_some()
+            || self.quick_aim_ready()
+        {
+            return true;
+        }
         if self.running() {
             return !matches!(self.pending, Some(Pending::Manual) if !self.stopping)
                 && !self
@@ -266,7 +311,8 @@ impl Mover {
     }
     fn reset(&mut self) {
         self.duplicate = false;
-        self.sliders = false;
+        self.sliders_hidden = false;
+        self.move_advanced = false;
         self.tray = Default::default();
         self.quick = false;
         self.revision = self.revision.wrapping_add(1);
@@ -412,11 +458,18 @@ impl Mover {
             return true;
         }
         let tile = match target {
+            Target::Furni(_) if matches!(self.mode, Mode::Area(_) | Mode::AreaReady) => {
+                Area::corner(target, under)
+            }
             Target::Tile(t) => Some(*t),
             Target::Furni(f) => f.tile,
             _ => under,
         };
         let Some(t) = tile else { return false };
+        // Handles may overlap furniture, but never intercept selection clicks.
+        if self.mode == Mode::Adjust && self.grab_axis(under.unwrap_or(t)) {
+            return true;
+        }
         let selecting = !self.mode.preview();
         match self.mode {
             Mode::Idle | Mode::Ready => return false,
@@ -431,8 +484,6 @@ impl Mover {
                     self.group(vec![f.clone()], filter);
                 } else if self.tool != Tool::Move {
                     return false;
-                } else if self.selected.len() > LIMIT {
-                    self.message = "Filter down to 300 items to move.".into();
                 } else if !self.selected.is_empty() && matches!(target, Target::Tile(_)) {
                     self.begin_preview();
                     self.follow(t);
@@ -473,16 +524,10 @@ impl Mover {
             }
             Mode::Adjust => {
                 self.edits = Default::default();
-                let point = axes::floor_point(under.unwrap_or(t));
-                if let Some(i) = self.axis_at(point) {
-                    self.mode = Mode::Axis(i, point, self.offset);
-                    self.message.clear();
-                } else {
-                    self.mode = Mode::Aim;
-                    self.follow(t);
-                    self.mode = Mode::Adjust;
-                    self.rebuild();
-                }
+                self.mode = Mode::Aim;
+                self.follow(t);
+                self.mode = Mode::Adjust;
+                self.rebuild();
             }
         }
         if selecting && self.quick && !self.selected.is_empty() && !self.mode.preview() {
@@ -525,12 +570,16 @@ impl Mover {
             self.advance_move(club);
             return;
         }
+        let now = Clock.open_for();
         if self
             .seen
-            .is_some_and(|t| Clock.open_for().saturating_sub(t) > Duration::from_secs(2))
+            .is_some_and(|t| now.saturating_sub(t) > Duration::from_secs(2))
         {
             self.leave_window();
             return;
+        }
+        if self.mouse_tip_until.is_some_and(|until| now >= until) {
+            self.mouse_tip_until = None;
         }
         if self.mode.preview() && !settings_open {
             if matches!(self.mode, Mode::Aim | Mode::Axis(..))
