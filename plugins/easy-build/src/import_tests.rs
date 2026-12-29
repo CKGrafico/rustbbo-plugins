@@ -19,7 +19,7 @@ pub(crate) fn room(json: Value, classes: &[&str]) -> Client<EasyBuild> {
     // Most fixtures exercise placement without a helper. The default spare
     // and existing-tile paths have separate end-to-end cases.
     let mut c = Client::with(EasyBuild {
-        // These fixtures supply inventory without a Builders' Club catalogue.
+        // These fixtures supply furniture from inventory.
         source: "Inventory only".into(),
         stacking: supply::NATURAL.into(),
         // These rooms only supply the small helper. Defaults are tested separately.
@@ -27,6 +27,7 @@ pub(crate) fn room(json: Value, classes: &[&str]) -> Client<EasyBuild> {
         ..Default::default()
     });
     c.room_is_mine();
+    c.when(|| Hotel.text("invalid_furni_source_count"), None);
     c.when(|| Wired.can_edit(), true);
     c.when(|| Camera.zoom(), Zoom::Normal);
     c.when(|| Camera.is_mirrored(), false);
@@ -820,8 +821,8 @@ fn copy_paste_defaults_and_folder_navigation() {
     c.open(EasyBuild::PANEL).click("Base.JSON");
     // The default checks BC first, then falls back to our inventory.
     c.wait(Duration::from_secs(8));
-    assert!(c.did(|| Outgoing::BuildersClubQueryFurniCount.send(())));
-    assert!(c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
+    assert!(!c.did(|| Outgoing::BuildersClubQueryFurniCount.send(())));
+    assert!(!c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
     assert!(c.click_tile((3, 4)).is_cancelled());
     c.wait(Duration::from_secs(1));
     c.open(EasyBuild::PANEL).click("Advanced information");
@@ -831,7 +832,7 @@ fn copy_paste_defaults_and_folder_navigation() {
         "{story}"
     );
     assert!(!story.contains("Choose stack tile spot"));
-    preview_only(&c, 2); // Only the two BC queries above.
+    preview_only(&c, 0);
     c.open(EasyBuild::PANEL).click("Back");
     c.when(
         || Storage.names(),
@@ -952,25 +953,27 @@ fn inventory_only_never_asks_bc_even_with_a_spare_or_after_refresh() {
 }
 
 #[test]
-fn switching_from_club_to_inventory_cancels_the_scan_and_ignores_late_replies() {
+fn switching_from_club_to_inventory_ignores_late_usage_replies() {
     let mut c = room(lamp(), &[]);
+    c.builders_lend("lamp");
+    c.when(
+        || Furniture.class_named("lamp"),
+        Some(owned(-1, "lamp").class),
+    );
     load(&mut c);
     c.forget();
     c.when(|| Inventory.is_loaded(Belongings::Furni), false);
     c.open(EasyBuild::PANEL)
         .pick("Furniture source", "Builders' Club only");
     c.wait(Duration::from_secs(2));
-    assert!(c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
+    assert!(c.did(|| Outgoing::BuildersClubQueryFurniCount.send(())));
+    assert!(!c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
     c.forget();
     c.when(|| Inventory.is_loaded(Belongings::Furni), true);
     c.open(EasyBuild::PANEL)
         .pick("Furniture source", "Inventory only");
-    let mut packet = PacketIn::new(Incoming::CatalogIndex, vec![]);
-    packet.write((
-        (true, 0, 27, "warehouse", "", vec![1001], 0),
-        false,
-        "BUILDERS_CLUB",
-    ));
+    let mut packet = PacketIn::new(Incoming::BuildersClubFurniCount, vec![]);
+    packet.write(12_i32);
     c.happens(packet);
     c.wait(Duration::from_secs(9));
     c.open(EasyBuild::PANEL).click("Check again");
@@ -988,11 +991,11 @@ fn switching_from_club_to_inventory_cancels_the_scan_and_ignores_late_replies() 
         .pick("Furniture source", "Prefer inventory");
     c.wait(Duration::from_secs(2));
     assert!(c.did(|| Outgoing::BuildersClubQueryFurniCount.send(())));
-    assert!(c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
+    assert!(!c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
 }
 
 #[test]
-fn club_outage_falls_back_to_inventory_only_when_permitted() {
+fn unavailable_loan_falls_back_to_inventory_only_when_permitted() {
     for (mode, fallback) in [
         ("Prefer Builders' Club", true),
         ("Builders' Club only", false),
@@ -1246,7 +1249,9 @@ fn each_rejected_wired_save_requires_its_own_decision() {
         assert!(c.is_open(EasyBuild::PANEL));
         let story = c.open(EasyBuild::PANEL).story();
         assert!(
-            story.contains("invalid_furni_source_count") && story.contains(&(8701 + i).to_string()),
+            story.contains("Check the number of furniture sources")
+                && story.contains(&format!("({}, 4)", 3 + i))
+                && !story.contains("invalid_furni_source_count"),
             "{story}"
         );
         assert!(!story.contains("Always skip errors"));
@@ -1337,6 +1342,58 @@ fn awaiting_variable_save(var: &str) -> Client<EasyBuild> {
     c
 }
 
+#[test]
+fn rejected_wired_shows_box_tile_and_hotel_reason_in_chat_and_panel() {
+    let mut c = awaiting_variable_save("wf_var_user");
+    let key = "wiredfurni.error.variables.name_length";
+    c.when(
+        || Hotel.text(key),
+        Some("Choose a name of at most %LENGTH% characters.".into()),
+    );
+    let mut reject = PacketIn::new(Incoming::WiredValidationError, vec![]);
+    reject.write((key, vec![("length", "40")]));
+    c.happens(reject);
+    c.wait(Duration::from_secs(2));
+    let reason = "User variable at (3, 4) · ‘points’. Choose a name of at most 40 characters.";
+    let story = c.open(EasyBuild::PANEL).story();
+    assert!(story.contains(reason), "{story}");
+    assert!(!story.contains("wiredfurni.") && !story.contains("wf_var_"));
+    assert!(c.did(|| Chat.notice(format!("Paste paused. {reason}"))));
+    c.open(EasyBuild::PANEL).click("Show error code");
+    assert!(c.open(EasyBuild::PANEL).story().contains(key));
+    c.open(EasyBuild::PANEL).click("Hide error code");
+    assert!(!c.open(EasyBuild::PANEL).story().contains(key));
+    c.open(EasyBuild::PANEL).click("Skip");
+    assert!(c.did(|| Chat.notice(format!("Skipped. {reason}"))));
+}
+
+#[test]
+fn rejected_wired_retry_shows_the_new_setting_even_without_hotel_text() {
+    let mut c = awaiting_variable_save("wf_var_room");
+    for key in [
+        "wiredfurni.error.variables.permanent_limit",
+        "wiredfurni.error.variables.name_syntax",
+    ] {
+        c.when(|| Hotel.text(key), None);
+        let mut reject = PacketIn::new(Incoming::WiredValidationError, vec![]);
+        reject.write((key, 0_i32));
+        c.happens(reject);
+        c.wait(Duration::from_secs(2));
+        let story = c.open(EasyBuild::PANEL).story();
+        let reason = if key.ends_with("limit") {
+            "The room has reached its limit for permanent variables of this type."
+        } else {
+            assert!(!story.contains("permanent variables"), "{story}");
+            "Use only letters, numbers and underscores in the variable name."
+        };
+        let message = format!("Room variable at (3, 4) · ‘points’. {reason}");
+        assert!(story.contains(&message), "{story}");
+        assert!(c.did(|| Chat.notice(format!("Paste paused. {message}"))));
+        c.open(EasyBuild::PANEL).click("Retry");
+        c.wait(Duration::from_secs(1));
+    }
+}
+
 fn rejected_variable_save() -> Client<EasyBuild> {
     let mut c = awaiting_variable_save("wf_var_user");
     let mut reject = PacketIn::new(Incoming::WiredValidationError, Vec::new());
@@ -1345,7 +1402,9 @@ fn rejected_variable_save() -> Client<EasyBuild> {
     c.wait(Duration::from_secs(2));
     let story = c.open(EasyBuild::PANEL).story();
     assert!(
-        story.contains("71330") && story.contains("invalid_furni_source_count"),
+        story.contains("User variable at (3, 4)")
+            && story.contains("Check the number of furniture sources")
+            && !story.contains("wf_var_user"),
         "{story}"
     );
     assert!(!c.done().iter().any(|call| call.contains("UpdateAction")));
@@ -1363,7 +1422,7 @@ fn duplicate_variable() -> Client<EasyBuild> {
     for label in [
         "Variable name already exists",
         "points",
-        "wf_var_room",
+        "Room variable",
         "Skip linked WIREDs",
         "Stop pasting",
     ] {
@@ -1573,9 +1632,9 @@ fn rejected_variable_save_never_configures_the_placed_effect() {
     assert!(c.is_open(EasyBuild::PANEL));
     let dialog = c.open(EasyBuild::PANEL).story();
     assert!(
-        dialog.contains("71330")
+        dialog.contains("User variable at (3, 4)")
             && dialog.contains("Retry")
-            && dialog.contains("invalid_furni_source_count")
+            && dialog.contains("Check the number of furniture sources")
     );
     c.close(EasyBuild::PANEL);
     assert!(c.plugin().timer.is_stopped() && c.plugin().expiry.is_stopped());
@@ -1629,14 +1688,13 @@ fn skipped_variable_cannot_retarget_an_effect_to_an_existing_same_name_variable(
         "wf_var_furni"
     );
     c.happens(diff);
-    for _ in 0..2 {
-        c.wait(tick);
-        c.open(EasyBuild::PANEL).click("Skip");
-    }
+    c.wait(tick);
+    // One choice skips the linked effect. The refresh is not a third WIRED.
+    c.open(EasyBuild::PANEL).click("Skip");
     c.wait(tick);
     let story = c.open(EasyBuild::PANEL).story();
     assert!(
-        story.contains("2 placed") && story.contains("3 skipped"),
+        story.contains("2 placed") && story.contains("2 skipped"),
         "{story}"
     );
     assert!(!c.done().iter().any(|v| v.contains("UpdateAction")));
@@ -2343,7 +2401,7 @@ fn stack_map(blocked: &[(usize, usize)]) -> PacketIn {
     PacketIn::new(Incoming::HeightMap, body)
 }
 
-fn object_policy(id: i32, policy: i32) -> PacketIn {
+pub(crate) fn object_policy(id: i32, policy: i32) -> PacketIn {
     use plugins::packets::Write;
     let mut body = Vec::new();
     (id, 3844, 7, 8, 0, "0.0", "0.0").write(&mut body);
@@ -2446,7 +2504,7 @@ fn protected_cine_tile_replaces_a_state_one_item_without_a_toggle_or_work_spot()
                 // Pictures of multiple states do not grant permission to toggle.
                 c.when(|| Furniture.states("cine_tile"), vec![0, 1]);
                 c.happens(object_policy(45, 0));
-                assert!(!c.plugin().data[&45].allows_use());
+                assert!(!c.plugin().mover.details[&45].allows_use());
             }
             c.when(|| Room.tiles(), vec![]);
             c.happens(stack_map(&[]));
@@ -3203,7 +3261,7 @@ fn replace_source_override_does_not_change_preference() {
     let p = EasyBuild::PANEL;
     c.open(p).pick("Furniture source", "Prefer Builders' Club");
     c.wait(Duration::from_secs(2));
-    assert!(c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
+    assert!(!c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
     assert_eq!(c.plugin().source, "Inventory only");
     c.open(p).click("Edit replacement");
     assert!(c.open(p).shows("Source · Inventory only"));

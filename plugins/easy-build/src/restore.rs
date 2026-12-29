@@ -1,7 +1,7 @@
 //! Single-flight room changes. Never send a later WIRED save until the
 //! previous save is acknowledged and all temporary poses are restored.
 use crate::{
-    decode,
+    decode, labels,
     placement::{self, Placement},
     plan::Plan,
     pose::Pose,
@@ -24,6 +24,7 @@ mod links_test;
 mod partial;
 mod recipe;
 mod rotation;
+mod validation;
 pub(crate) use rotation::Rotation;
 #[cfg(test)]
 mod xp_test;
@@ -40,10 +41,21 @@ enum Op {
     Release(usize),
 }
 
+enum WriteFailure {
+    Local(String),
+    Rejected(validation::Rejection),
+}
+
+impl From<String> for WriteFailure {
+    fn from(reason: String) -> Self {
+        Self::Local(reason)
+    }
+}
+
 enum Ack {
     Staging,
     Waiting(Duration),
-    Restore(Result<(), String>),
+    Restore(Result<(), WriteFailure>),
     Finished,
 }
 struct Write {
@@ -55,7 +67,7 @@ struct Write {
 }
 
 impl Write {
-    fn restore(&mut self, outcome: Result<(), String>) {
+    fn restore(&mut self, outcome: Result<(), WriteFailure>) {
         self.pose.restore();
         self.ack = Ack::Restore(outcome);
     }
@@ -64,32 +76,35 @@ impl Write {
         now: Duration,
         row: &Row,
         staging: Option<&Staging>,
-    ) -> Result<bool, String> {
-        match &self.ack {
-            Ack::Staging => match self.pose.step(now, staging) {
+        details: &crate::preset::Details,
+    ) -> Result<bool, WriteFailure> {
+        match &mut self.ack {
+            Ack::Staging => match self.pose.step(now, staging, details) {
                 Ok(true) => {
                     if let Err(why) = row.check_outside() {
-                        self.restore(Err(why));
+                        self.restore(Err(why.into()));
                     } else {
                         Packets.send(self.message, &self.bytes);
                         self.ack = Ack::Waiting(now + Duration::from_secs(8));
                     }
                 }
                 Ok(false) => {}
-                Err(error) => self.restore(Err(error)),
+                Err(error) => self.restore(Err(error.into())),
             },
             Ack::Waiting(deadline) if now >= *deadline => {
-                self.restore(Err("Save timed out. Check this box before retrying.".into()));
+                self.restore(Err(WriteFailure::Local(
+                    "Save timed out. Check this box before retrying.".into(),
+                )));
             }
             Ack::Waiting(_) => {}
             Ack::Restore(result) => {
-                if self.pose.step(now, staging)? {
-                    let result = result.clone();
+                if self.pose.step(now, staging, details)? {
+                    let result = std::mem::replace(result, Ok(()));
                     self.ack = Ack::Finished;
                     return result.map(|()| true);
                 }
             }
-            Ack::Finished => return Err("Save already finished.".into()),
+            Ack::Finished => return Err(WriteFailure::Local("Save already finished.".into())),
         }
         Ok(false)
     }
@@ -97,6 +112,7 @@ impl Write {
 
 #[derive(Default)]
 struct Catalog {
+    dependency: links::Dependency,
     room: Option<i32>,
     map: decode::Parents,
     subvariables: BTreeSet<String>,
@@ -191,6 +207,7 @@ pub(crate) struct Run {
     cursor: usize,
     pub saved: usize,
     pub paused: Option<String>,
+    pub error_code: Option<crate::errors::ErrorCode>,
     pub always_skip: bool,
     pub skipped: usize,
     pub wired_states: bool,
@@ -291,6 +308,7 @@ impl Run {
             cursor: 0,
             saved: 0,
             paused: None,
+            error_code: None,
             always_skip: false,
             skipped: 0,
             wired_states: false,
@@ -397,10 +415,9 @@ impl Run {
             (Task::Write(w), Incoming::WiredValidationError)
                 if matches!(w.ack, Ack::Waiting(_)) =>
             {
-                let reason = packet
-                    .read::<String>()
-                    .unwrap_or_else(|| "WIRED validation failed".into());
-                w.restore(Err(reason));
+                w.restore(Err(WriteFailure::Rejected(validation::Rejection::read(
+                    packet,
+                ))));
             }
             _ => {}
         }
@@ -437,7 +454,7 @@ impl Run {
             Op::Place(i) if p.furni[*i].is_trigger() => Some("Trigger placement failed"),
             Op::Release(_) => Some("Trigger move failed"),
             Op::Save(..) => Some("WIRED setup failed"),
-            Op::Refresh => Some("Room variables unavailable"),
+            Op::Refresh => Some("Check variable links"),
             _ => None,
         }
     }
@@ -486,6 +503,23 @@ impl Run {
         self.paused = None;
     }
 
+    pub fn variable_skip_hint(&self) -> Option<&'static str> {
+        let Task::Read(catalog) = &self.task else {
+            return None;
+        };
+        Some(match &catalog.dependency {
+            links::Dependency::Catalog => {
+                "Skip leaves every remaining WIRED that needs a variable link unconfigured."
+            }
+            links::Dependency::Parent(_) => {
+                "Skip leaves only WIREDs that need this variable unconfigured."
+            }
+            links::Dependency::Field(_) => {
+                "Skip leaves only WIREDs that need this field unconfigured."
+            }
+        })
+    }
+
     pub fn skip_pending(&self) -> bool {
         self.paused.is_some()
             && self.skippable
@@ -520,14 +554,51 @@ impl Run {
                 .insert(p.wired.variables[i].config.clone());
         }
         let reason = self.paused.take().unwrap();
-        let label = crate::labels::describe(&self.status(recipe, p), self.active_code(recipe, p));
-        if reason.starts_with(&label) {
-            Chat.notice(format!("Skipped. {reason}"));
-        } else {
-            Chat.notice(format!("Skipped. {label}. {reason}"));
+        let validation = self.error_code.take().is_some();
+        if !matches!(op, Op::Refresh) {
+            let label = labels::describe(&self.status(recipe, p), self.active_code(recipe, p));
+            if validation || reason.starts_with(&label) {
+                Chat.notice(format!("Skipped. {reason}"));
+            } else {
+                Chat.notice(format!("Skipped. {label}. {reason}"));
+            }
         }
         self.skippable = false;
-        self.skipped += 1;
+        // A refresh is a prerequisite, not a WIRED save. Keep the complete
+        // reply and resolve again for the remaining consumers on the next tick.
+        // Each excluded save is counted at its own position in the queue.
+        if let (Op::Refresh, Task::Read(catalog)) = (op, &self.task) {
+            let name = catalog.dependency.name(recipe);
+            let mut count = 0;
+            for step in &recipe.steps[self.cursor..] {
+                let Op::Save(kind, i) = *step else { continue };
+                let (row, class) = recipe.row(p, kind, i);
+                if !self.removals.blocked.contains(&row.wired_id)
+                    && class != "wf_var_reference"
+                    && row
+                        .variable_ids
+                        .iter()
+                        .any(|id| catalog.dependency.affects(id))
+                {
+                    self.conflicts.skipped.insert(row.wired_id);
+                    count += 1;
+                }
+            }
+            match (name, count) {
+                (Some(name), 1) => Chat.notice(format!("Skipped one WIRED linked to ‘{name}’.")),
+                (Some(name), _) => {
+                    Chat.notice(format!("Skipped {count} WIREDs linked to ‘{name}’."))
+                }
+                (None, _) => Chat.notice(format!(
+                    "Skipped settings for {count} WIREDs with missing links."
+                )),
+            }
+            self.recheck_dependencies(p, recipe);
+            if !self.removals.skip_refresh {
+                return true;
+            }
+        }
+        self.skipped += usize::from(!matches!(op, Op::Refresh));
         self.cursor += 1;
         self.task = Task::Idle;
         true
@@ -538,6 +609,7 @@ impl Run {
             return;
         }
         self.paused = None;
+        self.error_code = None;
         match &mut self.task {
             Task::Place(t) => t.retry(),
             Task::Read(_) => self.task = Task::Idle,
@@ -607,32 +679,13 @@ impl Run {
         }
     }
 
-    // The sample's room metadata can be missing if the plugin started after
-    // entry. ObjectAdd carries the actual new item's policy. Clear only its
-    // state target, including the state check before collecting originals.
-    pub fn check_replacement_state(
-        &mut self,
-        recipe: &Recipe,
-        preset: &mut Preset,
-        details: &crate::preset::Details,
-    ) {
-        if let (Task::Place(drop), Some(Op::Place(i))) =
-            (&mut self.task, recipe.steps.get(self.cursor))
-            && preset.furni[*i].state.is_some()
-            && let Some(id) = drop.live()
-            && details.get(&id).is_some_and(|d| !d.allows_use())
-        {
-            drop.keep_placed_state();
-            preset.furni[*i].state = None;
-        }
-    }
-
     /// Replace writes a contiguous group of pattern pieces per original.
     /// Use the confirmed live IDs, never a class or tile search, for pickup.
     pub fn verified_replacements(
         &self,
         p: &Preset,
         job: &crate::mover::Replacement,
+        details: &crate::preset::Details,
     ) -> Option<BTreeMap<FurniId, Vec<Furni>>> {
         let originals = &job.originals;
         if originals.is_empty()
@@ -676,9 +729,10 @@ impl Run {
                     || !placement::at_height(f.height, self.base + item.location.z)
                     || f.tile != Some(at)
                     || item
-                        .state
-                        .as_deref()
-                        .is_some_and(|s| s.parse::<i32>().ok() != Some(f.state))
+                        .saved_state()
+                        .ok()?
+                        .zip(crate::details::live_state(&f, details))
+                        .is_some_and(|(wanted, actual)| wanted != actual)
                 {
                     return None;
                 }
@@ -734,7 +788,7 @@ impl Run {
         match &self.task {
             Task::Place(t) => t.status(),
             Task::Write(w) => w.label.clone(),
-            Task::Read(_) => "Refreshing variable IDs by name…".into(),
+            Task::Read(_) => "Checking room variables…".into(),
             Task::Release(_) => "Moving triggers…".into(),
             Task::Idle => match recipe.steps.get(self.cursor) {
                 Some(Op::Place(i)) if placement::saved_stack(&p.furni[*i]) => {
@@ -882,10 +936,9 @@ impl Run {
             Op::Save(kind, i) => {
                 self.skippable = true;
                 let (row, class) = recipe.row(p, kind, i);
-                let id = self
-                    .live
-                    .get(&row.wired_id)
-                    .ok_or("WIRED box has no room ID.")?;
+                if !self.live.contains_key(&row.wired_id) {
+                    return Err("The WIRED box is missing. Check its position in the room.".into());
+                }
                 let bindings = recipe
                     .bindings
                     .get(&row.wired_id)
@@ -900,7 +953,9 @@ impl Run {
                     self.origin,
                     self.base,
                 )
-                .map_err(|e| format!("{class}, room ID {id}. {e}"))?;
+                .map_err(|why| {
+                    recipe.write_error(p, Some(self.origin), row, class, &self.variables, why)
+                })?;
                 let mut pose = Pose::new(
                     bindings,
                     &self.live,
@@ -916,18 +971,36 @@ impl Run {
                     message,
                     bytes,
                     ack: Ack::Staging,
-                    label: format!("Setting up {class}, room ID {id}"),
+                    label: {
+                        let at = &p.furni[recipe.members[&row.wired_id]].location;
+                        format!(
+                            "Setting up {class} at ({}, {})",
+                            self.origin.x + at.x,
+                            self.origin.y + at.y
+                        )
+                    },
                 }))
             }
             Op::Refresh => Task::Read(Catalog::request(now)),
         })
     }
 
+    #[cfg(test)]
     pub fn tick(
         &mut self,
         p: &Preset,
         recipe: &Recipe,
         inventory: &[Supply],
+    ) -> Result<bool, String> {
+        self.tick_with_details(p, recipe, inventory, &Default::default())
+    }
+
+    pub fn tick_with_details(
+        &mut self,
+        p: &Preset,
+        recipe: &Recipe,
+        inventory: &[Supply],
+        details: &crate::preset::Details,
     ) -> Result<bool, String> {
         if self.paused.is_some() {
             // A helper returning home may make a paused placement safe to skip.
@@ -1047,10 +1120,13 @@ impl Run {
                     .batch_step(
                         now,
                         more,
-                        self.staging.as_ref(),
-                        Some(&self.terrain),
-                        Some(prior),
-                        &floor,
+                        placement::BatchContext {
+                            staging: self.staging.as_ref(),
+                            terrain: Some(&self.terrain),
+                            prior: Some(prior),
+                            floor: &floor,
+                            details,
+                        },
                     )
                     .map_err(|why| {
                         self.recovery = if t.ambiguous() {
@@ -1128,7 +1204,7 @@ impl Run {
             }
             (Task::Write(w), Op::Save(kind, i)) => {
                 let row = recipe.row(p, kind, i).0;
-                match w.tick(now, row, self.staging.as_ref()) {
+                match w.tick(now, row, self.staging.as_ref(), details) {
                     Ok(false) => return Ok(false),
                     Ok(true) | Err(_)
                         if matches!(w.ack, Ack::Finished)
@@ -1144,11 +1220,11 @@ impl Run {
                             self.configured_addons.insert(row.wired_id, id);
                         }
                     }
-                    Err(why)
+                    Err(WriteFailure::Rejected(rejection))
                         if kind == Kind::Variable
                             && matches!(w.ack, Ack::Finished)
                             && !self.stopping
-                            && why == "wiredfurni.error.variables.name_uniq" =>
+                            && rejection.key == "wiredfurni.error.variables.name_uniq" =>
                     {
                         // The server rejected the name. Never infer a conflict
                         // from a timeout, another validation key or a failed pose.
@@ -1156,7 +1232,7 @@ impl Run {
                         return Err(self.conflicts.pause(p, recipe, i));
                     }
                     Err(why) => {
-                        let message = format!("{}. {why}", w.label);
+                        let label = w.label.clone();
                         if matches!(w.ack, Ack::Restore(_)) {
                             self.recovery = Recovery::ReturnSnapshot;
                         }
@@ -1167,7 +1243,18 @@ impl Run {
                                 return Ok(true);
                             }
                         }
-                        return Err(message);
+                        return Err(match why {
+                            WriteFailure::Local(error) => format!("{label}. {error}"),
+                            WriteFailure::Rejected(rejection) => {
+                                let message =
+                                    self.rejection_message(p, recipe, kind, i, &rejection);
+                                self.error_code = Some(crate::errors::ErrorCode {
+                                    key: rejection.key,
+                                    expanded: false,
+                                });
+                                message
+                            }
+                        });
                     }
                 }
                 if self.stopping {
@@ -1182,20 +1269,26 @@ impl Run {
                 if !c.done {
                     if now >= c.deadline {
                         return Err(
-                            "No complete variable catalog. Retry to request it again.".into()
+                            "The room did not send all its variables. Choose Retry to check again."
+                                .into(),
                         );
                     }
                     return Ok(false);
                 }
                 self.conflicts.verify(c, p, recipe)?;
-                let notices = recipe.resolve(
-                    p,
-                    c,
-                    &mut self.variables,
-                    &self.skipped_variables,
-                    &self.configured_addons,
-                    &self.removals.blocked,
-                )?;
+                let notices = recipe
+                    .resolve(
+                        p,
+                        c,
+                        &mut self.variables,
+                        &self.skipped_variables,
+                        &self.configured_addons,
+                        &self.removals.blocked,
+                    )
+                    .map_err(|failure| {
+                        c.dependency = failure.dependency;
+                        recipe.link_message(p, self.origin, failure.wired_id, &failure.message)
+                    })?;
                 for message in notices {
                     Chat.notice(message);
                 }

@@ -57,7 +57,7 @@ fn recovery_controls(ui: &mut Ui, mode: Recovery, reason: &str) -> errors::Actio
 }
 
 fn variable_choice(ui: &mut Ui, name: &str, class: &str, state: Match) -> Option<VariableAction> {
-    ui.text(format!("{name} · {}", crate::labels::named(class)))
+    ui.text(format!("{name} · {}", crate::labels::wired(class)))
         .bold()
         .tip(class);
     ui.text("The new box stays unconfigured. Choose how to handle WIREDs that use this variable.")
@@ -360,7 +360,7 @@ impl Import {
                 });
             }
             Stage::Club => {
-                ui.text(&self.club_status);
+                ui.text("Checking Builders' Club…");
             }
             Stage::Missing => self.missing_ui(ui, club),
             Stage::Preview | Stage::Check | Stage::Ready => self.preview_ui(ui, club, style),
@@ -474,8 +474,6 @@ impl Import {
     fn missing_ui(&mut self, ui: &mut Ui, club: &mut Club) {
         if self.options.source == Source::Owned {
             ui.text("Using inventory only.").small();
-        } else if !self.club_status.is_empty() {
-            ui.text(&self.club_status).small();
         }
         if self.cart.forced_missing {
             ui.text("Not enough inventory for the selected types.")
@@ -531,9 +529,6 @@ impl Import {
                 });
             }
             if ui.button("Check again").clicked() {
-                if self.selected_options().source != Source::Owned {
-                    club.invalidate();
-                }
                 self.refresh(club);
             }
         });
@@ -566,7 +561,7 @@ impl Import {
         ui.text(summary).small();
         if self.options.source == Source::PreferClub && owned > 0 && self.rules.selected.is_empty()
         {
-            ui.text("Inventory fallback for items without a verified BC offer or free slot.")
+            ui.text("Uses inventory when BC cannot lend an item or runs out of slots.")
                 .small();
         }
         let outside = self.preset.outside_count();
@@ -814,6 +809,8 @@ impl Import {
         let duplicate = run.choosing_variable();
         if !removed
             && !duplicate
+            && run.error_code.is_none()
+            && run.variable_skip_hint().is_none()
             && let Some(reason) = &run.paused
         {
             let context = crate::labels::describe(
@@ -860,9 +857,13 @@ impl Import {
                 errors::Action::Skip => run.accept_warning(&self.preset, &self.recipe),
             }
         } else if !removed && (!run.stopping || run.paused.is_some()) {
+            if can_skip && let Some(hint) = run.variable_skip_hint() {
+                ui.text(hint).small();
+            }
             match errors::controls(
                 ui,
                 run.paused.as_deref(),
+                run.error_code.as_mut(),
                 (!review).then_some(&mut run.always_skip),
                 true,
                 can_skip,
