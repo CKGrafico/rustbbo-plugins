@@ -18,6 +18,7 @@ mod adjust;
 mod availability;
 mod execution;
 mod ground;
+mod inventory_rules;
 mod location;
 mod overlay;
 mod support;
@@ -40,6 +41,7 @@ enum Stage {
     Whole,
     Check,
     Ready,
+    PrepareSpare,
     Drop,
     Run,
     Return,
@@ -69,6 +71,7 @@ struct Partial {
 pub(crate) struct Prepared {
     room: i32,
     keep_links: bool,
+    skipped_foreign_links: bool,
     bytes: Vec<u8>,
     preset: Preset,
     recipe: Recipe,
@@ -78,15 +81,19 @@ pub(crate) struct Import {
     room: i32,
     options: Options,
     keep_links: bool,
+    skipped_foreign_links: bool,
     file: String,
     stage: Stage,
     message: String,
-    trigger_review: bool,
+    trigger_review: Option<crate::restore::Recovery>,
+    accepted_trigger: bool,
+    accepted_area: bool,
     pub room_style: crate::floorplan::RoomStyle,
     door: crate::floorplan::DoorEditor,
     whole: whole::Whole,
     floor_wait: Option<Duration>,
     reader: Option<Reader>,
+    eta: crate::progress::Eta,
     validated: Option<Vec<u8>>,
     reusing: bool,
     repeat: bool,
@@ -104,6 +111,7 @@ pub(crate) struct Import {
     plan: Option<plan::Plan>,
     recipe: Recipe,
     inventory: Vec<OwnedFurni>,
+    rules: inventory_rules::Rules,
     rotation: crate::restore::Rotation,
     stock: Stock,
     inventory_wait: Option<Duration>,
@@ -118,11 +126,14 @@ pub(crate) struct Import {
     coords: [String; 2],
     adjust: adjust::Adjust,
     ground: ground::Ground,
+    floor: crate::space::Floor,
     ghosts: Ghosts,
     replacement_bounds: Option<Area>,
     originals_hidden: bool,
     flat_ghosts: bool,
     show_options: bool,
+    show_info: bool,
+    missing_page: usize,
     show_heights: bool,
     checked: i32,
     base: f32,
@@ -153,6 +164,7 @@ impl Import {
         let cached =
             cached.filter(|p| p.room == info.id && p.keep_links == keep_links && p.bytes == bytes);
         let reusing = cached.is_some();
+        let skipped_foreign_links = cached.as_ref().is_some_and(|p| p.skipped_foreign_links);
         let (reader, validated, preset, recipe) = match cached {
             Some(p) => (None, Some(bytes), p.preset, p.recipe),
             None => (
@@ -166,6 +178,7 @@ impl Import {
             room: info.id,
             options,
             keep_links,
+            skipped_foreign_links,
             file,
             stage: if reusing {
                 Stage::Inventory
@@ -173,12 +186,15 @@ impl Import {
                 Stage::Reading
             },
             message: String::new(),
-            trigger_review: false,
+            trigger_review: None,
+            accepted_trigger: false,
+            accepted_area: false,
             room_style: Default::default(),
             door: Default::default(),
             whole: Default::default(),
             floor_wait: None,
             reader,
+            eta: Default::default(),
             validated,
             reusing,
             repeat: false,
@@ -196,6 +212,7 @@ impl Import {
             plan: None,
             recipe,
             inventory: Vec::new(),
+            rules: Default::default(),
             rotation: Default::default(),
             stock: Stock::default(),
             inventory_wait: None,
@@ -210,11 +227,14 @@ impl Import {
             coords: Default::default(),
             adjust: Default::default(),
             ground: Default::default(),
+            floor: Default::default(),
             ghosts: Ghosts::default(),
             replacement_bounds: None,
             originals_hidden: false,
             flat_ghosts: false,
             show_options: false,
+            show_info: false,
+            missing_page: 0,
             show_heights: false,
             checked: 0,
             base: f32::INFINITY,
@@ -246,6 +266,7 @@ impl Import {
         Some(Box::new(Prepared {
             room: self.room,
             keep_links: self.keep_links,
+            skipped_foreign_links: self.skipped_foreign_links,
             bytes,
             preset,
             recipe,
@@ -308,6 +329,7 @@ impl Import {
             return;
         }
         self.run = None;
+        self.rules = Default::default();
         self.finished = false;
         self.estimated_usage = None;
         self.coords = Default::default();
@@ -325,8 +347,17 @@ impl Import {
         self.preset.floorplan.is_some() && !self.whole.custom_position
     }
 
+    pub fn targeting(&self) -> bool {
+        (self.stage == Stage::Drop && self.dropping.is_none())
+            || (self.in_preview()
+                && self.trigger_review.is_none()
+                && self.rules.draft.is_none()
+                && (self.picker != Picking::None || self.adjust.active().is_some()))
+    }
+
     pub fn in_preview(&self) -> bool {
-        !self.using_saved_position()
+        self.rules.draft.is_none()
+            && !self.using_saved_position()
             && matches!(self.stage, Stage::Preview | Stage::Check | Stage::Ready)
     }
 
@@ -340,11 +371,17 @@ impl Import {
         self.wall_restore.running()
             || self.floor_wait.is_some()
             || (self.stage == Stage::Check && self.using_saved_position())
-            || matches!(self.stage, Stage::Run | Stage::Drop | Stage::Return)
+            || matches!(
+                self.stage,
+                Stage::Run | Stage::PrepareSpare | Stage::Drop | Stage::Return
+            )
     }
 
     pub fn needs_steps(&self) -> bool {
-        if self.wall_restore.running() || self.floor_wait.is_some() {
+        if self.wall_restore.running() {
+            return !self.wall_restore.paused();
+        }
+        if self.floor_wait.is_some() {
             return true;
         }
         match self.stage {
@@ -367,6 +404,7 @@ impl Import {
             | Stage::Club
             | Stage::Allocate
             | Stage::Partial
+            | Stage::PrepareSpare
             | Stage::Check
             | Stage::Return => true,
         }
@@ -379,6 +417,7 @@ impl Import {
     }
 
     pub fn added(&mut self, f: &Furni) {
+        self.floor.changed(f);
         self.ground.invalidate();
         self.kit.added(f);
         if let Some(drop) = &mut self.dropping {
@@ -389,12 +428,44 @@ impl Import {
         }
     }
     pub fn moved(&mut self, f: &Furni) {
+        self.floor.changed(f);
         self.ground.invalidate();
         if let Some(run) = &mut self.run {
             run.moved(f);
         }
     }
+    pub fn arrived(&mut self, f: &OwnedFurni) {
+        self.kit.arrived(f);
+        if self.stock.recount(f) {
+            return;
+        }
+        // An arrival between the inventory read and its indexing tick must
+        // be deduplicated against that same batch, not counted twice.
+        match self.stage {
+            Stage::Stock => self.inventory.push(f.clone()),
+            Stage::Inventory => {}
+            _ => self.stock.arrived(f),
+        }
+    }
+
+    pub fn inventory_reloaded(&mut self) {
+        self.kit.owned_tiles = None;
+        self.kit.discard_initial_stock();
+        if self.stage != Stage::Inventory {
+            self.rules.recheck = !self.rules.selected.is_empty();
+        }
+    }
+
     pub fn gone(&mut self, f: &OwnedFurni) {
+        if !self.stock.recount(f) {
+            if self.stage == Stage::Stock {
+                self.inventory.retain(|v| v.id != f.id);
+            }
+            self.stock.gone(f);
+        }
+        if self.rules.selected.contains(&f.class.code) && !self.cart.items.is_empty() {
+            self.rules.recheck = true;
+        }
         self.kit.gone(f);
         if let Some(drop) = &mut self.dropping {
             drop.gone(f)
@@ -404,12 +475,13 @@ impl Import {
         }
     }
     pub fn removed(&mut self, f: &Furni) {
+        self.floor.removed(f.id);
         self.ground.invalidate();
         if let Some(run) = &mut self.run {
-            let lost = run.lost_item;
+            let lost = run.lost_item();
             run.removed(f);
             if self.stage == Stage::Run
-                && run.lost_item
+                && run.lost_item()
                 && !lost
                 && run.review(&self.recipe, &self.preset).is_some()
             {
@@ -490,6 +562,15 @@ impl Import {
                     self.message = why;
                 }
                 Stage::Run => {
+                    let why = self.run.as_ref().map_or_else(
+                        || why.clone(),
+                        |run| {
+                            crate::labels::describe(
+                                &why,
+                                run.active_code(&self.recipe, &self.preset),
+                            )
+                        },
+                    );
                     if let Some(run) = &mut self.run {
                         run.paused = Some(why.clone());
                         if run.review(&self.recipe, &self.preset).is_some() {
@@ -498,6 +579,7 @@ impl Import {
                             return;
                         }
                     }
+                    let why = crate::errors::notice(&why);
                     if self.replacement.is_some() {
                         Chat.notice(format!("Replace paused. {why}"));
                     } else {
@@ -548,9 +630,8 @@ impl Import {
                 let r = self.reader.as_mut().unwrap();
                 if r.batch()? {
                     self.preset = std::mem::take(&mut r.preset);
-                    if !self.keep_links {
-                        self.preset.forget_outside();
-                    }
+                    self.skipped_foreign_links =
+                        self.preset.filter_outside(self.room, self.keep_links);
                     if self.preset.furni.is_empty() && self.using_saved_position() {
                         self.whole_choices();
                     } else {
@@ -586,6 +667,7 @@ impl Import {
                     self.auto_begin(club)?;
                 }
             }
+            Stage::PrepareSpare => self.prepare_first_spare(club)?,
             Stage::Drop if self.dropping.is_some() => self.drop_spare()?,
             Stage::Run => self.advance_run()?,
             Stage::Return => self.return_spares(),

@@ -15,7 +15,7 @@ mod repeat_tests;
 #[path = "trigger_tests.rs"]
 mod trigger_tests;
 
-fn room(json: Value, classes: &[&str]) -> Client<EasyBuild> {
+pub(crate) fn room(json: Value, classes: &[&str]) -> Client<EasyBuild> {
     // Most fixtures exercise placement without a helper. The default spare
     // and existing-tile paths have separate end-to-end cases.
     let mut c = Client::with(EasyBuild {
@@ -37,6 +37,14 @@ fn room(json: Value, classes: &[&str]) -> Client<EasyBuild> {
             ..Default::default()
         }),
     );
+    for code in
+        classes
+            .iter()
+            .copied()
+            .chain(["lamp", "chair", "poster", crate::staging::CONDITION])
+    {
+        c.when(|| Furniture.class_named(code), None);
+    }
     mock_preview(&mut c, &json, (3, 4), 0.0);
     c.when(|| Clipboard.read(), Some(json.to_string()));
     c.when(
@@ -50,7 +58,7 @@ fn room(json: Value, classes: &[&str]) -> Client<EasyBuild> {
     c
 }
 
-fn owned(id: i32, code: &str) -> OwnedFurni {
+pub(crate) fn owned(id: i32, code: &str) -> OwnedFurni {
     OwnedFurni {
         id,
         class: FurniClass {
@@ -63,7 +71,7 @@ fn owned(id: i32, code: &str) -> OwnedFurni {
     }
 }
 
-fn placed(c: &mut Client<EasyBuild>, owned: OwnedFurni, id: i32, tile: (i32, i32)) {
+pub(crate) fn placed(c: &mut Client<EasyBuild>, owned: OwnedFurni, id: i32, tile: (i32, i32)) {
     let f = Furni {
         id: id.into(),
         tile: Some(tile.into()),
@@ -110,6 +118,9 @@ pub(crate) fn mock_preview(c: &mut Client<EasyBuild>, json: &Value, origin: (i32
     let Ok(items) = serde_json::from_value::<Vec<preset::Place>>(json["furni"].clone()) else {
         return;
     };
+    for item in &items {
+        c.when(|| Furniture.class_named(&item.class_name), None);
+    }
     if !crate::preview::use_ghosts(&items, Default::default()) {
         return;
     }
@@ -215,7 +226,103 @@ fn rate_setting_is_hidden_resettable_and_preserves_the_original_default() {
 }
 
 #[test]
-fn paste_progress_hides_live_furniture_details_and_respects_the_rate() {
+fn large_inventory_binds_each_copy_only_after_the_previous_receipt() {
+    let save = json!({"furni":[
+        {"id":1,"className":"lamp","location":{"x":0,"y":0}},
+        {"id":2,"className":"lamp","location":{"x":1,"y":0}}
+    ]});
+    let mut c = room(save, &[]);
+    let first = owned(-21, "lamp");
+    let second = owned(-55, "lamp");
+    c.when(
+        || Inventory.kinds(),
+        vec![
+            OwnedKind {
+                class: first.class.clone(),
+                count: 2,
+            },
+            OwnedKind {
+                class: owned(-22, "other").class,
+                count: 18000,
+            },
+        ],
+    );
+    c.when(|| Inventory.find("lamp"), Some(first.clone()));
+    load(&mut c);
+    c.click_tile((3, 4));
+    c.wait(Duration::from_secs(1));
+    c.open(EasyBuild::PANEL).click("Paste here");
+    c.wait(Duration::from_secs(1));
+    assert!(c.did(|| Inventory.place_at(first.id, (3, 4))));
+    c.when(|| Inventory.find("lamp"), Some(second.clone()));
+    c.wait(Duration::from_secs(1));
+    assert!(!c.did(|| Inventory.place_at(second.id, (4, 4))));
+    placed(&mut c, first, 171, (3, 4));
+    c.wait(Duration::from_secs(1));
+    assert!(c.did(|| Inventory.place_at(second.id, (4, 4))));
+    placed(&mut c, second, 172, (4, 4));
+    c.wait(Duration::from_secs(1));
+    assert!(c.open(EasyBuild::PANEL).story().contains("2 placed"));
+}
+
+#[test]
+fn grouped_stock_protects_forced_quantities_and_reserves_a_real_spare() {
+    use crate::supply::{Options, Source, Stock, Supply};
+    let mut c = room(lamp(), &[]);
+    let lamp = owned(-21, "lamp");
+    let tile = owned(-25, "tile_stackmagic");
+    let p: preset::Preset = serde_json::from_value(json!({"furni":[
+        {"id":1,"className":"lamp","location":{"x":0,"y":0}},
+        {"id":2,"className":"lamp","location":{"x":1,"y":0}}
+    ]}))
+    .unwrap();
+    c.when(
+        || Inventory.kinds(),
+        vec![
+            OwnedKind {
+                class: tile.class.clone(),
+                count: 1,
+            },
+            OwnedKind {
+                class: lamp.class.clone(),
+                count: 1,
+            },
+            OwnedKind {
+                class: owned(-22, "other").class,
+                count: 18000,
+            },
+        ],
+    );
+    c.when(|| Inventory.find("tile_stackmagic"), Some(tile.clone()));
+    let options = Options::from_settings("Prefer Builders' Club", "Drop a spare", "1 × 1");
+    let mut stock = Stock::count(&p, options);
+    stock.forced.insert("lamp".into());
+    assert!(
+        stock
+            .inventory(Source::PreferClub, Duration::ZERO, Duration::ZERO)
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
+    let club = crate::club::Club::default();
+    assert!(stock.allocate(&p, options, &club).unwrap().forced_missing);
+    c.when(|| Inventory.count("lamp"), 2);
+    assert!(stock.recount(&lamp));
+    assert!(stock.recount(&lamp));
+    let cart = stock.allocate(&p, options, &club).unwrap();
+    assert_eq!(cart.own_count, 3);
+    assert_eq!(stock.tools(&cart).get(&tile.id), Some(&tile));
+    assert!(matches!(cart.spare,Some(Supply::Owned(ref f)) if f.id == tile.id));
+    c.when(|| Inventory.find("lamp"), Some(owned(-91, "wrong_type")));
+    assert!(
+        cart.items[0]
+            .start(&p.furni[0], (3, 4).into(), 0., None)
+            .is_err()
+    );
+}
+
+#[test]
+fn paste_progress_shows_the_hotel_name_and_eta_without_ids_and_respects_the_rate() {
     let panel = EasyBuild::PANEL;
     for delay in [100, 200, 800] {
         let mut c = room(lamp(), &["lamp"]);
@@ -228,13 +335,22 @@ fn paste_progress_hides_live_furniture_details_and_respects_the_rate() {
         c.click_tile((3, 4));
         c.wait(Duration::from_secs(1));
         c.open(panel).click("Paste here");
+        c.when(
+            || Furniture.class_named("lamp"),
+            Some(FurniClass {
+                code: "lamp".into(),
+                name: "Lámpara".into(),
+                ..Default::default()
+            }),
+        );
         let progress = c.open(panel).story();
         assert!(
             progress.contains("Stop pasting") && progress.contains("Progress"),
             "{progress}"
         );
         assert!(
-            !progress.contains("lamp")
+            progress.contains("Lámpara")
+                && progress.contains("ETA --:--")
                 && !progress.contains("room ID")
                 && !progress.contains("Clipboard"),
             "{progress}"
@@ -246,7 +362,7 @@ fn paste_progress_hides_live_furniture_details_and_respects_the_rate() {
         c.wait(Duration::from_secs(1));
         let pending = c.open(panel).story();
         assert!(
-            !pending.contains("lamp") && !pending.contains("room ID"),
+            pending.contains("Lámpara") && !pending.contains("room ID"),
             "{pending}"
         );
         assert_eq!(
@@ -708,6 +824,7 @@ fn copy_paste_defaults_and_folder_navigation() {
     assert!(c.did(|| Outgoing::GetCatalogIndex.send("BUILDERS_CLUB")));
     assert!(c.click_tile((3, 4)).is_cancelled());
     c.wait(Duration::from_secs(1));
+    c.open(EasyBuild::PANEL).click("Advanced information");
     let story = c.open(EasyBuild::PANEL).story();
     assert!(
         story.contains("No stack tile needed") && story.contains("Paste here"),
@@ -822,6 +939,7 @@ fn inventory_only_never_asks_bc_even_with_a_spare_or_after_refresh() {
     c.when(|| Inventory.furni(), vec![owned(-40, "lamp")]);
     c.open(EasyBuild::PANEL).click("Check again");
     c.wait(Duration::from_secs(3));
+    c.open(EasyBuild::PANEL).click("Advanced information");
     let story = c.open(EasyBuild::PANEL).story();
     assert!(
         story.contains("No spare 4 × 4 stack tile") && story.contains("1 from inventory"),
@@ -1065,6 +1183,7 @@ fn spare_uses_a_separate_inventory_id_and_is_returned() {
     load(&mut c);
     assert!(c.click_tile((5, 5)).is_cancelled());
     c.wait(Duration::from_secs(1));
+    c.open(EasyBuild::PANEL).click("Advanced information");
     assert!(c.open(EasyBuild::PANEL).shows("Stack tile at (1, 1)"));
     c.open(EasyBuild::PANEL).click("Paste here");
     assert!(!c.did(|| Inventory.place_at(-2, (1, 1))));
@@ -1190,8 +1309,7 @@ fn skipped_drop_does_not_bind_a_late_id_to_another_copy_or_a_wired_selection() {
     assert!(!c.done().iter().any(|v| v.contains("UpdateAction")));
 }
 
-fn rejected_variable_save() -> Client<EasyBuild> {
-    let var = "wf_var_user";
+fn awaiting_variable_save(var: &str) -> Client<EasyBuild> {
     let fx = "wf_act_change_var_val";
     let mut c = room(
         json!({"furni":[
@@ -1216,6 +1334,11 @@ fn rejected_variable_save() -> Client<EasyBuild> {
     placed(&mut c, owned(-1, fx), 71331, (4, 4));
     c.wait(Duration::from_secs(1));
     assert!(c.done().iter().any(|call| call.contains("UpdateVariable")));
+    c
+}
+
+fn rejected_variable_save() -> Client<EasyBuild> {
+    let mut c = awaiting_variable_save("wf_var_user");
     let mut reject = PacketIn::new(Incoming::WiredValidationError, Vec::new());
     reject.write(("invalid_furni_source_count", 0_i32));
     c.happens(reject);
@@ -1227,6 +1350,221 @@ fn rejected_variable_save() -> Client<EasyBuild> {
     );
     assert!(!c.done().iter().any(|call| call.contains("UpdateAction")));
     c
+}
+
+fn duplicate_variable() -> Client<EasyBuild> {
+    let mut c = awaiting_variable_save("wf_var_room");
+    c.open(EasyBuild::PANEL).toggle("Always skip errors");
+    let mut reject = PacketIn::new(Incoming::WiredValidationError, vec![]);
+    reject.write(("wiredfurni.error.variables.name_uniq", 0_i32));
+    c.happens(reject);
+    c.wait(Duration::from_secs(1));
+    let story = c.open(EasyBuild::PANEL).story();
+    for label in [
+        "Variable name already exists",
+        "points",
+        "wf_var_room",
+        "Skip linked WIREDs",
+        "Stop pasting",
+    ] {
+        assert!(story.contains(label), "{story}");
+    }
+    assert!(c.did(|| Outgoing::WiredGetAllVariablesDiffs.send(0i32)));
+    assert!(
+        !story.contains("Use existing variable") && !story.contains("name_uniq"),
+        "{story}"
+    );
+    c
+}
+
+fn variable_list(last: bool, rows: &[(&str, &str, i32)]) -> PacketIn {
+    use plugins::packets::Write;
+    let mut packet = PacketIn::new(Incoming::WiredAllVariablesDiffs, vec![]);
+    packet.write((38_i32, last, 0_i32, rows.len() as i32));
+    for &(id, name, target) in rows {
+        (42_i32, id, 0_i32, name, 0_i32, target).write(&mut packet.body);
+        packet.body.extend_from_slice(&[0_u8; 10]);
+    }
+    packet
+}
+
+#[test]
+fn duplicate_variable_waits_for_a_complete_exact_match_then_reuses_the_room_id() {
+    let mut c = duplicate_variable();
+    let tick = Duration::from_secs(1);
+    let matching = [("777", "points", -10)];
+    c.happens(variable_list(false, &matching));
+    assert!(
+        !c.open(EasyBuild::PANEL)
+            .story()
+            .contains("Use existing variable")
+    );
+    c.happens(variable_list(true, &[]));
+    c.close(EasyBuild::PANEL);
+    c.wait(Duration::from_secs(30));
+    assert!(c.plugin().timer.is_stopped());
+    c.command(":ez");
+    c.open(EasyBuild::PANEL).click("Use existing variable");
+    c.wait(tick);
+    assert!(!c.done().iter().any(|call| call.contains("UpdateAction")));
+    c.happens(variable_list(true, &matching));
+    c.wait(tick);
+    assert!(
+        c.did(|| Outgoing::UpdateAction
+            .send(((71331, 0, "", Vec::<i32>::new()), (0, 0, 0, 1, "777", 0)))),
+        "{:?}",
+        c.done()
+    );
+    c.happens(PacketIn::new(Incoming::WiredSaveSuccess, vec![]));
+    c.wait(tick);
+    let story = c.open(EasyBuild::PANEL).story();
+    assert!(
+        story.contains("1 WIRED saved") && story.contains("1 reused"),
+        "{story}"
+    );
+    assert_eq!(
+        c.done()
+            .iter()
+            .filter(|s| s.contains("UpdateVariable"))
+            .count(),
+        1
+    );
+    assert_eq!(
+        c.done().iter().filter(|s| s.contains("place_at")).count(),
+        2
+    );
+}
+
+#[test]
+fn duplicate_variable_skip_needs_no_more_prompts_for_its_effect() {
+    let mut c = duplicate_variable();
+    c.happens(variable_list(true, &[("777", "points", -10)]));
+    c.open(EasyBuild::PANEL).click("Skip linked WIREDs");
+    c.wait(Duration::from_secs(2));
+    let story = c.open(EasyBuild::PANEL).story();
+    assert!(
+        story.contains("2 placed") && story.contains("2 skipped"),
+        "{story}"
+    );
+    assert!(!c.done().iter().any(|s| s.contains("UpdateAction")));
+    assert_eq!(
+        c.done()
+            .iter()
+            .filter(|s| s.contains("UpdateVariable"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn duplicate_name_rejects_wrong_class_case_and_ambiguous_matches() {
+    for rows in [
+        vec![("777", "points", 1)],
+        vec![("777", "Points", -10)],
+        vec![("777", "points", -10), ("778", "points", -10)],
+        vec![("777", "points", 42)],
+        vec![],
+    ] {
+        let mut c = duplicate_variable();
+        c.happens(variable_list(true, &rows));
+        let story = c.open(EasyBuild::PANEL).story();
+        assert!(
+            !story.contains("Use existing variable") && story.contains("exact same name and type"),
+            "{story}"
+        );
+        c.open(EasyBuild::PANEL).click("Check again");
+        c.happens(variable_list(true, &[("778", "points", -10)]));
+        assert!(
+            c.open(EasyBuild::PANEL)
+                .story()
+                .contains("Use existing variable")
+        );
+        c.open(EasyBuild::PANEL).click("Stop pasting");
+        c.wait(Duration::from_secs(1));
+        assert!(!c.done().iter().any(|s| s.contains("UpdateAction")));
+    }
+}
+
+#[test]
+fn another_variable_taking_the_name_after_approval_needs_a_new_decision() {
+    let mut c = duplicate_variable();
+    c.happens(variable_list(true, &[("777", "points", -10)]));
+    c.open(EasyBuild::PANEL).click("Use existing variable");
+    c.wait(Duration::from_secs(1));
+    c.happens(variable_list(true, &[("778", "points", -10)]));
+    c.wait(Duration::from_secs(1));
+    let story = c.open(EasyBuild::PANEL).story();
+    assert!(
+        story.contains("Use existing variable") && story.contains("Skip linked WIREDs"),
+        "{story}"
+    );
+    c.open(EasyBuild::PANEL).click("Skip linked WIREDs");
+    c.wait(Duration::from_secs(2));
+    assert!(!c.done().iter().any(|s| s.contains("UpdateAction")));
+    assert!(c.open(EasyBuild::PANEL).story().contains("2 skipped"));
+}
+
+#[test]
+fn missing_variable_catalog_allows_skip_and_recheck_without_another_declaration() {
+    let mut c = duplicate_variable();
+    c.wait(Duration::from_secs(10));
+    let story = c.open(EasyBuild::PANEL).story();
+    assert!(
+        story.contains("Check again")
+            && story.contains("Skip linked WIREDs")
+            && !story.contains("Use existing variable"),
+        "{story}"
+    );
+    c.open(EasyBuild::PANEL).click("Check again");
+    c.happens(PacketIn::new(Incoming::WiredAllVariablesDiffs, vec![]));
+    c.open(EasyBuild::PANEL).click("Skip linked WIREDs");
+    c.wait(Duration::from_secs(1));
+    assert!(c.open(EasyBuild::PANEL).story().contains("2 skipped"));
+    assert_eq!(
+        c.done()
+            .iter()
+            .filter(|s| s.contains("UpdateVariable"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn continuing_past_a_removed_variable_skips_its_write_and_dependent_effect() {
+    let mut c = rejected_variable_save();
+    let f = Furni {
+        id: 71330.into(),
+        tile: Some((3, 4).into()),
+        class: owned(-2, "wf_var_user").class,
+        ..Default::default()
+    };
+    c.when(|| Furniture.with_id(f.id), None);
+    c.happens(FurniRemoved { furni: f });
+    c.close(EasyBuild::PANEL);
+    c.wait(Duration::from_secs(30));
+    assert!(c.plugin().timer.is_stopped());
+    c.command(":ez");
+    let story = c.open(EasyBuild::PANEL).story();
+    assert!(
+        story.contains("wf_var_user") && story.contains("71330") && story.contains("Continue"),
+        "{story}"
+    );
+    c.open(EasyBuild::PANEL).click("Continue");
+    assert!(c.plugin().timer.is_running());
+    c.wait(Duration::from_secs(2));
+    let story = c.open(EasyBuild::PANEL).story();
+    assert!(
+        story.contains("1 placed") && story.contains("3 skipped"),
+        "{story}"
+    );
+    assert_eq!(
+        c.done()
+            .iter()
+            .filter(|call| call.contains("UpdateVariable"))
+            .count(),
+        1
+    );
+    assert!(!c.done().iter().any(|call| call.contains("UpdateAction") || call.contains("WiredGetAllVariablesDiffs")));
 }
 
 #[test]
@@ -1659,6 +1997,7 @@ fn one_page_up_uses_a_helper_and_sends_one_centimetre_before_the_drop() {
     load(&mut c);
     c.click_tile((3, 4));
     c.wait(tick);
+    c.open(p).click("Advanced information");
     assert!(c.open(p).shows("No stack tile needed"));
     tap(&mut c, Key::PageUp);
     c.wait(tick);
@@ -1925,6 +2264,7 @@ fn rotation_on_pinned_paste_rebuilds_ghosts_and_places_the_turned_layout() {
     );
     let p = EasyBuild::PANEL;
     load(&mut c);
+    c.open(p).click("Advanced information");
     assert!(c.open(p).shows("4 × 2 tiles"));
     c.click_tile((3, 4));
     c.wait(Duration::from_secs(1));
@@ -1971,6 +2311,7 @@ fn rotation_rechecks_oversized_footprints_and_keeps_cached_preset_unturned() {
     c.open(p).click("Back");
     assert!(c.plugin().prepared.is_some());
     load(&mut c);
+    c.open(p).click("Advanced information");
     let fresh = c.open(p).story();
     assert!(
         fresh.contains("3 × 1 tiles") && !fresh.contains("90°"),
@@ -2247,6 +2588,25 @@ fn replace_place_only_never_precollects_a_roller() {
 }
 
 #[test]
+fn group_admin_can_replace_a_club_roller_but_must_wait_for_its_return() {
+    let (mut c, old, _) = replacing_on(i32::MAX - 51, 100, None, |c, all| {
+        c.change_room(|r| r.rights = RoomRights::Admin);
+        all[0].class = owned(-7, "sf_roller").class;
+        c.happens(stack_map(&[]));
+    });
+    c.open(EasyBuild::PANEL)
+        .click("Replace & pick up originals");
+    c.wait(Duration::from_secs(1));
+    assert!(c.did(|| old.pick_up()));
+    assert!(!c.did(|| Inventory.place_at(-1, (3, 4))));
+    c.when(|| Furniture.with_id(old.id), None);
+    c.when(|| Furniture.all(), Vec::new());
+    c.happens(FurniRemoved { furni: old });
+    c.wait(Duration::from_secs(1));
+    assert!(c.did(|| Inventory.place_at(-1, (3, 4))));
+}
+
+#[test]
 fn replace_checks_ownership_and_rechecks_the_exact_roller_before_pickup() {
     for owner in [42, 100] {
         let (mut c, mut old, _) = replacing_on(44, owner, None, |c, all| {
@@ -2435,6 +2795,7 @@ fn soft_blocker_at_same_height_gets_a_helper_before_replacing() {
         c.happens(stack_map(&[(3, 4)]));
     });
     let p = EasyBuild::PANEL;
+    c.open(p).click("Advanced information");
     assert!(
         c.open(p).shows("Stack tile at (1, 1)"),
         "{}",
@@ -2502,6 +2863,7 @@ fn soft_blocker_update_before_or_after_confirmation_precedes_any_drop() {
         load(&mut c);
         c.click_tile((3, 4));
         c.wait(Duration::from_secs(1));
+        c.open(p).click("Advanced information");
         assert!(c.open(p).shows("No stack tile needed"));
         let update = || PacketIn::new(Incoming::HeightMapUpdate, vec![1, 3, 4, 0x40, 0]);
         if !after_confirm {
@@ -2553,6 +2915,7 @@ fn soft_blocker_without_a_map_uses_overhangs_and_ignores_unrelated_furniture() {
     load(&mut c);
     c.click_tile((3, 4));
     c.wait(Duration::from_secs(1));
+    c.open(p).click("Advanced information");
     assert!(c.open(p).shows("Stack tile at (1, 1)"));
     c.click_tile((4, 4));
     c.wait(Duration::from_secs(1));
@@ -2844,4 +3207,69 @@ fn replace_source_override_does_not_change_preference() {
     assert_eq!(c.plugin().source, "Inventory only");
     c.open(p).click("Edit replacement");
     assert!(c.open(p).shows("Source · Inventory only"));
+}
+
+#[test]
+fn force_inventory_by_type_blocks_shortages_in_both_bc_modes() {
+    let save = json!({"furni":[
+        {"id":1,"className":"lamp","location":{"x":0,"y":0}},
+        {"id":2,"className":"lamp","location":{"x":1,"y":0}}
+    ]});
+    let items = save["furni"].as_array().unwrap();
+    let lamps = format!(
+        "{} × {}",
+        items[0]["className"].as_str().unwrap(),
+        items.len()
+    );
+    let panel = EasyBuild::PANEL;
+    for mode in ["Prefer Builders' Club", "Builders' Club only"] {
+        let mut c = room(save.clone(), &["lamp"]);
+        load(&mut c);
+        assert!(!c.open(panel).shows("Force inventory by type"));
+        c.open(panel).pick("Furniture source", "Prefer inventory");
+        c.wait(Duration::from_secs(10));
+        assert!(!c.open(panel).shows("Force inventory by type"));
+        c.open(panel).pick("Furniture source", mode);
+        c.wait(Duration::from_secs(10));
+        c.open(panel)
+            .click("Force inventory by type")
+            .toggle(&lamps)
+            .click("Cancel");
+        c.open(panel).click("Force inventory by type");
+        assert!(!c.open(panel).is_on(&lamps));
+        c.open(panel).toggle(&lamps).click("Done");
+        c.wait(Duration::from_secs(2));
+        let story = c.open(panel).story();
+        assert!(
+            story.contains("Not enough inventory") && story.contains("lamp · 1 / 2"),
+            "{story}"
+        );
+        assert!(
+            !story.contains("Paste the preset anyway") && !story.contains("Paste here"),
+            "{story}"
+        );
+        assert!(!c.click_tile((3, 4)).is_cancelled());
+        c.when(
+            || Inventory.furni(),
+            vec![owned(-1, "lamp"), owned(-2, "lamp")],
+        );
+        c.open(panel).click("Check again");
+        c.wait(Duration::from_secs(2));
+        assert!(c.click_tile((3, 4)).is_cancelled());
+        c.wait(Duration::from_secs(1));
+        c.open(panel).click("Advanced information");
+        assert!(c.open(panel).shows("2 from inventory"));
+        c.when(|| Inventory.furni(), vec![owned(-1, "lamp")]);
+        c.happens(FurniGone {
+            furni: owned(-2, "lamp"),
+        });
+        c.open(panel).click("Paste here");
+        c.wait(Duration::from_secs(2));
+        assert!(c.open(panel).shows("Not enough inventory"));
+        assert!(!c.done().iter().any(|s| s.contains("Inventory.place_at")));
+        c.open(panel).pick("Furniture source", "Inventory only");
+        c.wait(Duration::from_secs(2));
+        assert!(!c.open(panel).shows("Force inventory by type"));
+        assert!(c.open(panel).shows("Paste the preset anyway"));
+    }
 }

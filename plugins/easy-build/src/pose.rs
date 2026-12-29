@@ -126,6 +126,7 @@ impl Entry {
 }
 
 pub(crate) struct Pose {
+    pub floor: Option<crate::space::Floor>,
     entries: Vec<Entry>,
     index: usize,
     restoring: bool,
@@ -237,6 +238,7 @@ impl Pose {
         };
         Ok(Self {
             entries,
+            floor: None,
             index: 0,
             restoring: false,
             helper,
@@ -259,6 +261,39 @@ impl Pose {
         if self.helper.is_some() {
             Helper::replace(&mut self.helper, helper);
         }
+    }
+
+    // A snapshot can still have other touched items to put back. Forget
+    // only the missing target, even during restoration or a state change.
+    pub fn forget_removed(&mut self, id: FurniId) {
+        if self
+            .change
+            .as_ref()
+            .is_some_and(|change| change.targets(id))
+        {
+            self.change = None;
+        }
+        let Some(index) = self.entries.iter().position(|entry| entry.id == id) else {
+            return;
+        };
+        self.entries.remove(index);
+        if index < self.index {
+            self.index -= 1;
+        } else if index == self.index {
+            self.pending = None;
+            self.preparing = None;
+        }
+    }
+
+    pub fn leave_in_place(&mut self) {
+        self.entries.clear();
+        self.index = 0;
+        self.change = None;
+        self.helper = None;
+        self.helper_active = false;
+        self.pending = None;
+        self.settle = None;
+        self.preparing = None;
     }
 
     pub fn restore(&mut self) {
@@ -323,7 +358,8 @@ impl Pose {
             return Ok(false);
         }
         self.settle = None;
-        if !placement::StateChange::poll(&mut self.change, now, self.helper.as_mut())? {
+        let floor = self.floor.clone().unwrap_or_default();
+        if !placement::StateChange::poll_on(&mut self.change, now, self.helper.as_mut(), &floor)? {
             return Ok(false);
         }
         while let Some(entry) = self.entries.get_mut(self.index) {
@@ -342,7 +378,7 @@ impl Pose {
                 if !ready {
                     return Err(format!(
                         "Adjust {} (room ID {}) to tile ({}, {}), rotation {}, height {} and state {} before retrying.",
-                        f.class.code,
+                        crate::labels::name(&f),
                         f.id,
                         target.tile.x,
                         target.tile.y,
@@ -377,7 +413,8 @@ impl Pose {
                     let z = target.height.unwrap_or(top);
                     if self.helper.is_some() {
                         if !close(top, z)
-                            || (!same_tile && placement::needs_helper(target.tile, z, top, size))
+                            || (!same_tile
+                                && placement::needs_helper_on(target.tile, z, top, size, &floor))
                         {
                             self.preparing = Some(z);
                         }
@@ -394,7 +431,7 @@ impl Pose {
                     && let Some(h) = self.helper.as_mut()
                 {
                     self.helper_active = true;
-                    if !h.prepare_for(now, target.tile, z, size)? {
+                    if !h.prepare_on(now, target.tile, z, size, &floor)? {
                         return Ok(false);
                     }
                     self.preparing = None;
@@ -418,6 +455,7 @@ impl Pose {
                     now,
                     self.helper.as_ref(),
                     staging,
+                    &floor,
                 )?);
                 self.helper_active = self.helper.is_some();
                 entry.touched = true;

@@ -12,11 +12,38 @@ Ezbuilder follows your hotel language and supports English, Spanish, Portuguese,
 3. In **Library**, click a preset name or choose **Last copy**. To import a G-Preset JSON file, copy its contents and choose **From clipboard**.
 4. Position and rotate the preview. Check the furniture requirements and confirm the paste. You need editing rights and access to the items through your inventory or Builders' Club.
 
-WIRED inspection rights let you read the WIRED setup when copying. **Keep outside links** preserves links to furniture outside the preset when copying and pasting within the same room.
+WIRED inspection rights let you read the WIRED setup when copying. **Keep outside links** preserves WIRED links to furniture outside the preset in the original room. In another room, Ezbuilder automatically skips those links and shows a note in the preview. Your saved preset and Library setting stay unchanged.
 
 Paste and Duplicate use the saved furniture states. To set states directly, turn on **Settings → WIRED Inspect**. This requires WIRED editing rights and the room's `@state` variable. The setting starts off and resets when you leave the room.
 
 If a trigger or WIRED setup pauses, fix the problem in the room, close the WIRED editor and choose **Retry** to continue from that step. Some links require matching variables and add-ons in the destination room.
+
+### Duplicate variable names
+
+If the room rejects a variable name because it already exists, Ezbuilder pauses and shows the name and WIRED class. The new box stays in the room without settings. Choose how to handle the WIREDs that use it.
+
+- **Skip linked WIREDs** skips the settings that depend on this variable, including its generated fields. Other WIREDs continue normally. Triggers still move and may activate incomplete stacks.
+- **Use existing variable** links those WIREDs to the room variable without changing its definition. This option appears only for one exact match by name and class. For example, a room variable cannot use a user variable with the same name.
+
+If the room list is unavailable or the match is ambiguous, choose Check again after fixing the problem. Ezbuilder checks the chosen ID again before linking. If it changed, you get another choice.
+
+## Library and previews
+
+Click the **pencil** to rename a preset. Spaces become dashes and the file keeps its .json extension. The new name must be different and unused. Ezbuilder verifies the copy before removing the old name. Renaming needs enough free plugin storage for a second copy.
+
+Click the **two pages** to copy the saved JSON to your clipboard. This works without opening a preview. The **red cross** opens a delete confirmation.
+
+**Refresh list** clears your search and any cached preview, then reads the files Rustbbo has loaded. Rustbbo 1.4 loads external file changes at startup. Restart it after editing the data folder or use **From clipboard** immediately.
+
+**Advanced information** starts closed. Open it for dimensions, furniture and WIRED counts, inventory and BC totals, outside links, and available trigger and stack tile coordinates. Warnings and placement controls stay visible when you collapse it.
+
+**Furniture names** come from the hotel’s catalog. You can search **Force inventory by type** by name or class code. If a name is missing, Ezbuilder shows the code. Presets and WIRED links keep their original identifiers.
+
+**Fade windows while picking** is on by default in Settings. Point into the room while selecting furniture, aiming a move, placing a preset or picking a sample. Rustbbo fades all themed windows to 65% opacity together. Point back at a window, finish picking or cancel to restore the usual appearance. Fading leaves mouse clicks on windows active.
+
+During a Move preview, a lamp that switches on and off keeps the same ghost and the original stays hidden. Moving, turning or raising the preview lets the ghost use the latest state Ezbuilder has seen. State changes alone no longer interrupt Move. If an original moves, turns, changes height or ownership, or disappears, check the selection again.
+
+**ETA** shows estimated minutes and seconds left in the current phase. It starts at **--:--** and updates after the first timed step. Pausing clears the estimate. Setup times and hotel replies can change the pace.
 
 ## Build tools
 
@@ -31,6 +58,18 @@ Ezbuilder highlights up to 5,000 selected pieces. If the selection is too scatte
 
 New installations start with **Prefer Builders' Club**. Ezbuilder uses inventory when BC cannot supply a piece. Updates keep your saved choice. You can change it under **Settings → Furniture source**. Automatic stacking defaults to a 4 × 4 tile. Keep a spare available and leave space for it.
 
+Open a preset in **Presets → Library**. With **Prefer Builders' Club** or **Builders' Club only**, choose **Force inventory by type**. Search by class name, select the types you want to supply yourself and click **Done**. You need all copies of each selected type, even for a partial paste. Add missing items and choose **Check again**, or clear the selection. This choice applies to the current paste only.
+
+After **Paste here**, a WIRED preset may briefly show **Preparing the stack tile**. Ezbuilder tracks room changes throughout placement and state adjustments. For large inventories, it checks quantities by type and looks up each item just before placing it. You can choose **Stop pasting** during preparation.
+
+Before configuring WIREDs, Ezbuilder tries to place one temporary `wf_cnd_has_var` per occupied trigger tile from your chosen source. Triggers sharing a tile share one condition. If no spare is available, setup continues. After moving the triggers, Ezbuilder returns the extra conditions it placed.
+
+If a confirmed item disappears, choose **Continue** to skip it and the remaining WIRED settings that need it. Check any links already saved. **Stop pasting** leaves the remaining triggers parked.
+
+When setup finishes, Ezbuilder moves the remaining triggers to their saved positions, even after a skip. Skipped settings can leave a WIRED stack incomplete when its trigger activates. Use **Retry** to fix a failed step before continuing.
+
+In someone else’s room, Ezbuilder can use a temporary Builders’ Club stack tile if the hotel lets you borrow it. To use an existing tile there, choose one you own.
+
 If a temporary stack tile hasn’t appeared after eight seconds, check the indicated spot and any Builders’ Club prompt. If the tile is still missing, place one outside the work area. Choose its size and click **Done**. Ezbuilder checks the room without sending a second drop.
 
 When you open **Replace** with no selection, both **Items** and **Area** are off. Click the selected option again to stop picking. You can place a stack tile from inventory or Builders’ Club even with a picker on.
@@ -39,7 +78,9 @@ When you open **Replace** with no selection, both **Items** and **Area** are off
 
 Protected pieces such as `cine_tile` keep their default state. In a mixed pattern, **Force original state** still applies to each editable piece. Turn it off to use the states you sampled.
 
-Pick up and Replace continue when an original only changes state. For example, picking up one tile can switch the tile next to it. Ezbuilder still stops if the next piece moves, turns, changes owner or disappears.
+Room owners and group admins can return Builders’ Club items through **Pick up** and **Replace & pick up originals**. Deselect other players’ personal furniture first. If pickup is blocked, Ezbuilder shows the reason.
+
+Pick up and Replace continue when an original only changes state. For example, picking up one tile can switch the tile next to it. Ezbuilder checks the next item again and pauses if it moved, turned or disappeared. Losing building rights stops the operation.
 
 If a replacement appears while Ezbuilder is still confirming it, give it a moment to check the room. If the operation pauses, choose **Retry** to check again without dropping a duplicate. Ezbuilder leaves the original in place when it cannot identify a unique replacement.
 
@@ -69,6 +110,18 @@ When pasting or duplicating a mixed group, a Z offset moves the stackable pieces
 Ezbuilder processes furniture and WIRED in sequence. Closing the window lets a confirmed job continue. Type **`:abort`** to stop all Ezbuilder activity. Other plugins can also respond to this command. Changes already accepted by the room stay in place. There is no undo, and picking up furniture can break WIRED links.
 
 Presets are stored locally under the existing `easy-build` plugin ID. Clipboard import and export run when you request them. Check for private text and WIRED settings before sharing a preset.
+
+## Recovery choices
+
+**Retry** checks the current step after you fix it. **Recheck** looks for a reply or matching item without sending the request again. A late move, placement or pickup can still arrive. **Skip** advances past that item. If several pieces match a drop, Ezbuilder leaves them unlinked and does not pick one for you.
+
+**Trigger area blocked** lets you clear the spot and retry, or choose **Continue anyway**. While still in preview, **Review placement** lets you move the area. A temporary condition may be unavailable. Continuing can activate unfinished WIREDs even when a condition is present.
+
+Skipping a trigger drop or move can leave a trigger on the temporary tile. Skipping an unconfirmed condition can leave it in the room. Check the area when the paste ends. Ezbuilder returns only its confirmed temporary conditions.
+
+**Leave in place** ends a failed return of a stack tile or snapshot furniture. You may need to put it back manually. Skipping an interrupted placement can also leave furniture out of place.
+
+If the room or building rights change, Ezbuilder stops the operation. Start again in the correct room. When copying, a failed variable lookup also offers **Save without WIRED settings** to keep the boxes and their positions.
 
 ## Credits
 

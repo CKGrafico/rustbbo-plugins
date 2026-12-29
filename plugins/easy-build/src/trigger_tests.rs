@@ -347,12 +347,9 @@ fn awaiting_last_save() -> (Client<EasyBuild>, Vec<Furni>) {
     (c, parked)
 }
 
-#[test]
-fn parked_triggers_keep_their_ids_and_wait_for_the_last_save_and_each_move() {
-    let (mut c, mut parked) = awaiting_last_save();
-    success(&mut c);
-    for n in 1..=2 {
-        assert_eq!(moves(&c), n);
+fn confirm_trigger_moves(c: &mut Client<EasyBuild>, parked: &mut Vec<Furni>) {
+    for n in 1..=parked.len() {
+        assert_eq!(moves(c), n);
         assert!(!c.open(EasyBuild::PANEL).story().contains("Paste complete"));
         let destination = |f: &Furni| if f.id.number == 8301 { ORIGIN } else { SECOND };
         let next = parked
@@ -364,13 +361,108 @@ fn parked_triggers_keep_their_ids_and_wait_for_the_last_save_and_each_move() {
         let dest = destination(&f);
         f.tile = Some(dest.into());
         f.height = 0.0;
-        stack(&mut c, &parked);
+        stack(c, parked);
         c.when(|| Furniture.with_id(f.id), Some(f.clone()));
         c.when(|| Furniture.near(dest, 0), vec![f.clone()]);
         c.when(|| Room.height(dest), Some(0.65));
         c.happens(FurniMoved { furni: f, from });
         c.wait(TICK);
     }
+}
+
+fn remove_parked(c: &mut Client<EasyBuild>, parked: &mut Vec<Furni>, i: usize) {
+    let f = parked.remove(i);
+    stack(c, parked);
+    c.when(|| Furniture.with_id(f.id), None);
+    c.happens(FurniRemoved { furni: f });
+}
+
+#[test]
+fn removal_waits_for_a_choice_then_moves_only_surviving_triggers() {
+    // Remove either the box awaiting its receipt or the unrelated timer.
+    for index in 0..2 {
+        let (mut c, mut parked) = awaiting_last_save();
+        c.open(EasyBuild::PANEL).toggle("Always skip errors");
+        let id = parked[index].id.number;
+        remove_parked(&mut c, &mut parked, index);
+        success(&mut c);
+        let panel = c.open(EasyBuild::PANEL).story();
+        for text in [
+            "Furniture removed",
+            &id.to_string(),
+            "Continue",
+            "Stop pasting",
+            "incomplete WIREDs",
+        ] {
+            assert!(panel.contains(text), "{panel}");
+        }
+        assert!(!panel.contains("Retry"), "{panel}");
+        assert_eq!(moves(&c), 0);
+        c.open(EasyBuild::PANEL).click("Continue");
+        c.wait(TICK);
+        confirm_trigger_moves(&mut c, &mut parked);
+        let panel = c.open(EasyBuild::PANEL).story();
+        assert!(
+            panel.contains("2 placed") && !panel.contains("parked"),
+            "{panel}"
+        );
+        let result = if index == 0 {
+            "1 WIRED saved, 2 skipped"
+        } else {
+            "2 WIREDs saved, 1 skipped"
+        };
+        assert!(panel.contains(result), "{panel}");
+        assert_eq!(
+            c.done()
+                .iter()
+                .filter(|s| s.contains("UpdateTrigger"))
+                .count(),
+            1
+        );
+        assert_eq!(moves(&c), 1);
+    }
+}
+
+#[test]
+fn stopping_after_removal_does_not_move_the_other_trigger() {
+    let (mut c, mut parked) = awaiting_last_save();
+    remove_parked(&mut c, &mut parked, 1);
+    c.open(EasyBuild::PANEL).click("Stop pasting");
+    success(&mut c);
+    assert_eq!(moves(&c), 0);
+    let panel = c.open(EasyBuild::PANEL).story();
+    assert!(
+        !panel.contains("Continue") && !panel.contains("Paste complete"),
+        "{panel}"
+    );
+}
+
+#[test]
+fn continuing_does_not_dismiss_an_unrelated_validation_error() {
+    let (mut c, mut parked) = awaiting_last_save();
+    let mut error = PacketIn::new(Incoming::WiredValidationError, vec![]);
+    error.write(("invalid_furni_source_count", 0_i32));
+    c.happens(error);
+    c.wait(TICK);
+    remove_parked(&mut c, &mut parked, 1);
+    c.open(EasyBuild::PANEL).click("Continue");
+    c.wait(TICK);
+    let panel = c.open(EasyBuild::PANEL).story();
+    assert!(
+        panel.contains("invalid_furni_source_count") && panel.contains("Retry"),
+        "{panel}"
+    );
+    assert_eq!(moves(&c), 0);
+    c.open(EasyBuild::PANEL).click("Skip");
+    c.wait(TICK);
+    confirm_trigger_moves(&mut c, &mut parked);
+}
+
+#[test]
+fn parked_triggers_keep_their_ids_and_wait_for_the_last_save_and_each_move() {
+    let (mut c, mut parked) = awaiting_last_save();
+    success(&mut c);
+    confirm_trigger_moves(&mut c, &mut parked);
     let panel = c.open(EasyBuild::PANEL).story();
     assert!(panel.contains("Paste complete"), "{panel}");
     assert_eq!(moves(&c), 2);
@@ -403,9 +495,9 @@ fn rejected_or_cancelled_save_never_releases_the_parked_stack() {
 }
 
 #[test]
-fn skipping_a_failed_save_finishes_with_triggers_still_parked() {
+fn skipping_a_failed_save_still_releases_every_placed_trigger() {
     for automatic in [false, true] {
-        let (mut c, _) = awaiting_last_save();
+        let (mut c, mut parked) = awaiting_last_save();
         if automatic {
             c.open(EasyBuild::PANEL).toggle("Always skip errors");
         }
@@ -422,15 +514,16 @@ fn skipping_a_failed_save_finishes_with_triggers_still_parked() {
             );
             c.open(EasyBuild::PANEL).click("Skip");
         }
-        success(&mut c);
+        c.wait(TICK);
+        confirm_trigger_moves(&mut c, &mut parked);
         let panel = c.open(EasyBuild::PANEL).story();
         assert!(
             panel.contains("1 skipped")
-                && panel.contains("2 parked")
+                && !panel.contains("parked")
                 && panel.contains("1 WIRED saved"),
             "{panel}"
         );
-        assert_eq!(moves(&c), 0);
+        assert_eq!(moves(&c), 2);
         assert_eq!(
             c.done()
                 .iter()
@@ -439,6 +532,90 @@ fn skipping_a_failed_save_finishes_with_triggers_still_parked() {
             1
         );
     }
+}
+
+#[test]
+fn skipping_the_first_save_moves_all_65_triggers_only_after_the_second_save() {
+    const COUNT: usize = 65;
+    let panel = EasyBuild::PANEL;
+    let items: Vec<_> = (0..COUNT)
+        .map(|x| json!({"id":x+1,"className":CLICK,"location":{"x":x,"y":0}}))
+        .collect();
+    let mut c = room(
+        json!({"furni": items, "wired":{"triggers":[{"wiredId":1},{"wiredId":2}]}}),
+        &[CLICK; COUNT],
+    );
+    c.change_room(|r| {
+        r.width = 128;
+        r.length = 16;
+    });
+    choose_empty_area(&mut c);
+    // Reserve a separate area, far enough away that it cannot touch the layout.
+    let park = (100, 4);
+    let slots = crate::space::Space::find(
+        &Room.info().unwrap(),
+        park.into(),
+        COUNT,
+        Default::default(),
+        |_| false,
+    )
+    .unwrap()
+    .staging
+    .unwrap()
+    .tiles;
+    assert!(c.click_tile(park).is_cancelled());
+    c.open(panel).click("Paste here");
+    let mut parked = Vec::new();
+    for (i, at) in slots.into_iter().enumerate() {
+        c.wait(TICK);
+        let item = owned(i as i32 - COUNT as i32, CLICK);
+        assert!(c.did(|| Inventory.place_at(item.id, at)), "drop {i}");
+        let f = Furni {
+            id: (10000 + i as i32).into(),
+            tile: Some(at),
+            owner_id: 42,
+            class: item.class.clone(),
+            ..Default::default()
+        };
+        c.when(|| Furniture.near(at, 0), vec![f.clone()]);
+        c.when(|| Room.height(at), Some(0.65));
+        c.when(|| Furniture.with_id(f.id), Some(f.clone()));
+        parked.push(f.clone());
+        c.happens(FurniAdded { furni: f });
+        c.happens(FurniGone { furni: item });
+    }
+    c.wait(TICK);
+    let mut error = PacketIn::new(Incoming::WiredValidationError, vec![]);
+    error.write(("invalid_furni_source_count", 0_i32));
+    c.happens(error);
+    c.wait(TICK);
+    c.open(panel).click("Skip");
+    c.wait(TICK);
+    assert_eq!(moves(&c), 0);
+    success(&mut c);
+    for (i, mut f) in parked.into_iter().enumerate() {
+        let dest = (ORIGIN.0 + i as i32, ORIGIN.1);
+        assert!(
+            c.did(|| Furniture.move_to(f.id, dest, Direction::North)),
+            "move {i}"
+        );
+        let from = f.tile.replace(dest.into());
+        c.when(|| Furniture.near(from.unwrap(), 0), Vec::new());
+        c.when(|| Room.height(from.unwrap()), Some(0.0));
+        c.when(|| Furniture.with_id(f.id), Some(f.clone()));
+        c.when(|| Furniture.near(dest, 0), vec![f.clone()]);
+        c.when(|| Room.height(dest), Some(0.65));
+        c.happens(FurniMoved { furni: f, from });
+        c.wait(TICK);
+    }
+    assert_eq!(moves(&c), COUNT);
+    let summary = c.open(panel).story();
+    assert!(
+        summary.contains("1 skipped")
+            && summary.contains("1 WIRED saved")
+            && !summary.contains("parked"),
+        "{summary}"
+    );
 }
 
 #[test]
@@ -466,7 +643,8 @@ fn foreign_item_on_trigger_tile_pauses_release_without_repeating_the_saves() {
     stack(&mut c, &parked);
     c.happens(FurniRemoved { furni: extra });
     assert!(c.is_open(EasyBuild::PANEL));
-    assert!(c.open(EasyBuild::PANEL).shows("Trigger move failed"));
+    assert!(c.open(EasyBuild::PANEL).shows("Trigger area blocked"));
+    assert!(c.open(EasyBuild::PANEL).shows("Continue anyway"));
     c.open(EasyBuild::PANEL).click("Retry");
     c.wait(TICK);
     assert_eq!(moves(&c), 1);
@@ -549,6 +727,7 @@ fn spare_uses_another_part_of_the_room_when_the_trigger_neighbours_are_busy() {
         c.when(|| Room.height(tile), Some(1.));
     }
     assert!(c.click_tile(PARK).is_cancelled());
+    c.open(EasyBuild::PANEL).click("Advanced information");
     let story = c.open(EasyBuild::PANEL).story();
     assert!(
         story.contains("Triggers at (1, 1)")
@@ -577,8 +756,10 @@ fn tight_trigger_spot_keeps_the_triggers_and_asks_for_a_separate_spare_spot() {
     }
     assert!(c.click_tile(PARK).is_cancelled());
     let panel = EasyBuild::PANEL;
+    c.open(panel).click("Advanced information");
     assert!(c.open(panel).shows("Triggers at (1, 1)"));
     c.open(panel).click("Paste here");
+    c.wait(TICK);
     assert!(c.open(panel).shows("Couldn't drop a stack tile"));
     let bad = Furni {
         id: 78.into(),
@@ -595,6 +776,41 @@ fn tight_trigger_spot_keeps_the_triggers_and_asks_for_a_separate_spare_spot() {
 }
 
 #[test]
+fn wired_paste_separates_confirmation_stock_and_parking_and_can_stop_before_drop() {
+    for stop in [false, true] {
+        let mut c = room(
+            json!({"furni":[{"id":1,"className":TIMER,"location":{"x":0,"y":0}}]}),
+            &[TIMER, "tile_stackmagic"],
+        );
+        let panel = EasyBuild::PANEL;
+        c.open(panel)
+            .click("Settings")
+            .pick("Stacking", "Drop a spare")
+            .click("Done");
+        choose_empty_area(&mut c);
+        assert!(c.click_tile(PARK).is_cancelled());
+        c.forget();
+        c.open(panel).click("Paste here");
+        assert!(c.open(panel).shows("Preparing the stack tile"));
+        assert!(!c.did(|| Inventory.place_at(-2, PARK_NEXT)));
+        c.wait(Duration::from_millis(210));
+        if stop {
+            c.open(panel).click("Stop pasting");
+        }
+        c.wait(TICK);
+        assert_eq!(c.did(|| Inventory.place_at(-2, PARK_NEXT)), !stop);
+        assert_eq!(
+            c.done()
+                .iter()
+                .filter(|s| s.contains("Inventory.place_at("))
+                .count(),
+            usize::from(!stop)
+        );
+        assert!(!c.did(|| Inventory.place_at(-1, PARK)));
+    }
+}
+
+#[test]
 fn spare_and_triggers_share_one_selection_and_recheck_footprints() {
     let mut c = room(
         json!({"furni":[{"id":1,"className":TIMER,"location":{"x":0,"y":0}}]}),
@@ -607,6 +823,7 @@ fn spare_and_triggers_share_one_selection_and_recheck_footprints() {
         .click("Done");
     choose_empty_area(&mut c);
     assert!(c.click_tile((2, 2)).is_cancelled());
+    c.open(EasyBuild::PANEL).click("Advanced information");
     let panel = c.open(EasyBuild::PANEL).story();
     assert!(
         panel.contains("Stack tile at (3, 2)") && panel.contains("Paste here"),
@@ -618,15 +835,14 @@ fn spare_and_triggers_share_one_selection_and_recheck_footprints() {
     // A flat rug now overhangs the automatically selected helper footprint.
     let mut rug = owned(-8, "rug").class;
     rug.width = 2;
-    c.when(
-        || Furniture.all(),
-        vec![Furni {
-            id: 9200.into(),
-            class: rug,
-            tile: Some((3, 3).into()),
-            ..Default::default()
-        }],
-    );
+    let rug = Furni {
+        id: 9200.into(),
+        class: rug,
+        tile: Some((3, 3).into()),
+        ..Default::default()
+    };
+    c.when(|| Furniture.all(), vec![rug.clone()]);
+    c.happens(FurniAdded { furni: rug.clone() });
     assert!(c.question().is_none());
     c.wait(TICK);
     assert!(!c.done().iter().any(|s| s.contains("place_at")));
@@ -639,6 +855,10 @@ fn spare_and_triggers_share_one_selection_and_recheck_footprints() {
         ..Default::default()
     };
     c.when(|| Furniture.all(), vec![tile.clone()]);
+    c.happens(FurniRemoved { furni: rug });
+    c.happens(FurniAdded {
+        furni: tile.clone(),
+    });
     c.when(|| Furniture.with_id(tile.id), Some(tile.clone()));
     c.open(EasyBuild::PANEL).click("Done");
     assert!(!c.did(|| Inventory.place_at(-2, (3, 2))));
@@ -674,4 +894,93 @@ fn failed_trigger_drop_opens_a_review_and_cannot_repeat_the_drop() {
         1
     );
     assert_eq!(moves(&c), 0);
+}
+
+#[test]
+fn accepting_existing_trigger_risk_keeps_the_foreign_item_untouched() {
+    let mut c = room(
+        json!({"furni":[{"id":7,"className":CALL,"location":{"x":0,"y":0}}],
+        "wired":{"effects":[{"wiredId":7}]}}),
+        &[CALL],
+    );
+    load(&mut c);
+    c.when(|| Room.height(ORIGIN), Some(0.0));
+    c.click_tile(ORIGIN);
+    c.wait(TICK);
+    c.when(
+        || Furniture.all(),
+        vec![Furni {
+            id: 9123.into(),
+            tile: Some(ORIGIN.into()),
+            class: owned(-5, TIMER).class,
+            ..Default::default()
+        }],
+    );
+    let p = EasyBuild::PANEL;
+    c.open(p).click("Paste here");
+    assert!(c.open(p).shows("Continuing may activate"));
+    c.open(p).click("Continue anyway");
+    c.wait(TICK);
+    assert_eq!(moves(&c), 0);
+    assert!(!c.open(p).shows("Trigger area blocked"));
+    assert_eq!(
+        c.done().iter().filter(|s| s.contains("place_at")).count(),
+        1
+    );
+}
+
+#[test]
+fn unconfirmed_trigger_requires_explicit_skip_and_never_uses_an_unknown_id() {
+    let mut c = room(
+        json!({"furni":[{"id":13,"className":CLICK,"location":{"x":0,"y":0}}]}),
+        &[CLICK],
+    );
+    choose_empty_area(&mut c);
+    assert!(c.click_tile(PARK).is_cancelled());
+    c.open(EasyBuild::PANEL).click("Paste here");
+    c.open(EasyBuild::PANEL).toggle("Always skip errors");
+    c.close(EasyBuild::PANEL);
+    c.wait(Duration::from_secs(30));
+    assert!(c.is_open(EasyBuild::PANEL));
+    let p = EasyBuild::PANEL;
+    assert!(c.open(p).shows("A late trigger may stay parked"));
+    c.open(p).click("Skip");
+    c.wait(Duration::from_secs(3));
+    assert_eq!(moves(&c), 0);
+    assert_eq!(
+        c.done().iter().filter(|s| s.contains("place_at")).count(),
+        1
+    );
+    assert!(!c.open(p).shows("Paste paused"));
+}
+
+#[test]
+fn explicit_consent_releases_parked_triggers_without_a_condition_or_a_foreign_pickup() {
+    let (mut c, mut parked) = awaiting_last_save();
+    c.open(EasyBuild::PANEL).toggle("Always skip errors");
+    let extra = Furni {
+        id: 5566.into(),
+        tile: Some(PARK.into()),
+        class: owned(-5, "lamp").class,
+        height: 1.3,
+        ..Default::default()
+    };
+    parked.push(extra.clone());
+    stack(&mut c, &parked);
+    c.happens(FurniAdded {
+        furni: extra.clone(),
+    });
+    success(&mut c);
+    assert_eq!(moves(&c), 0);
+    let panel = c.open(EasyBuild::PANEL).story();
+    assert!(panel.contains("Retry"), "{panel}");
+    assert!(!panel.contains("button \"Skip\""), "{panel}");
+
+    c.open(EasyBuild::PANEL).click("Continue anyway");
+    c.wait(TICK);
+    assert_eq!(moves(&c), 1);
+    assert!(!c.did(|| extra.pick_up()));
+    for update in ["UpdateAction", "UpdateTrigger"] {
+        assert_eq!(c.done().iter().filter(|s| s.contains(update)).count(), 1);
+    }
 }

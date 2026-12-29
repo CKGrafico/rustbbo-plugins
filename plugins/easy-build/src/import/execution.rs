@@ -11,7 +11,7 @@ impl Import {
                     .into(),
             );
         }
-        placement::Helper::new(f)?;
+        placement::Helper::select(f)?;
         let (mut width, mut height) =
             placement::stack_size(code).ok_or("Unknown stack tile size.")?;
         if matches!(f.direction, Direction::East | Direction::West) {
@@ -60,11 +60,6 @@ impl Import {
         let tile = self.room_tile(code, &info)?;
         self.check_edits(origin)?;
         self.preset.check_outside()?;
-        self.recipe.check_existing_triggers(origin)?;
-        self.validate_space(&info)?;
-        if let Some(stage) = &mut self.staging {
-            stage.check(true)?;
-        }
         let loans = self.cart.permanent_loans();
         if loans > 0 && club.remaining().is_some_and(|n| n < loans) {
             return Err("Not enough Builders' Club capacity. Abort and check again.".into());
@@ -221,7 +216,35 @@ impl Import {
         mover.pickup_originals(job, groups)
     }
 
+    fn check_trigger_area(
+        &mut self,
+        info: &RoomInfo,
+        origin: Tile,
+        floor: &crate::space::Floor,
+    ) -> Result<(), String> {
+        if !self.accepted_trigger {
+            self.recipe
+                .check_existing_triggers(origin, floor)
+                .inspect_err(|_| {
+                    self.trigger_review = Some(crate::restore::Recovery::ExistingTrigger);
+                })?;
+        }
+        if !self.accepted_area {
+            return self.validate_space(info, floor);
+        }
+        let stage = self
+            .staging
+            .as_mut()
+            .ok_or("Choose a spot for the triggers.")?;
+        stage.accept_obstruction();
+        stage.check(true, floor)
+    }
+
     pub(super) fn begin(&mut self, club: &mut Club) -> Result<(), String> {
+        if self.rules.recheck || self.cart.forced_missing {
+            self.refresh(club);
+            return Ok(());
+        }
         if let Some(why) = self.height_error() {
             return Err(why.into());
         }
@@ -237,14 +260,12 @@ impl Import {
         }
         self.check_edits(origin)?;
         self.preset.check_outside()?;
-        self.trigger_review = false;
-        if let Err(why) = self
-            .recipe
-            .check_existing_triggers(origin)
-            .and_then(|_| self.validate_space(&info))
-        {
+        self.trigger_review = None;
+        let floor = self.floor.clone();
+        if let Err(why) = self.check_trigger_area(&info, origin, &floor) {
             if self.stage == Stage::Ready {
-                self.trigger_review = true;
+                self.trigger_review
+                    .get_or_insert(crate::restore::Recovery::Obstruction);
                 crate::EasyBuild::PANEL.open();
             }
             return Err(why);
@@ -277,6 +298,12 @@ impl Import {
         self.message.clear();
         self.picker = Picking::None;
         if !self.direct && self.options.spare().is_some() && self.recipe.floor_end == 0 {
+            // The confirmation already scanned the room for active WIRED.
+            // Let inventory and spare placement each use their own tick.
+            if self.staging.is_some() || self.recipe.saves > 0 {
+                self.stage = Stage::PrepareSpare;
+                return Ok(());
+            }
             if !self.queue_spare(&info, origin) {
                 return Ok(());
             }
@@ -294,26 +321,53 @@ impl Import {
         Ok(())
     }
 
+    pub(super) fn prepare_first_spare(&mut self, club: &mut Club) -> Result<(), String> {
+        if self.kit.read_initial_stock(self.cart.spare.as_ref()) {
+            return Ok(());
+        }
+        let info = Room.info().ok_or("Room changed.")?;
+        let origin = self.anchor.ok_or("Select a location first.")?;
+        if self.queue_spare(&info, origin) && self.cart.club_count > 0 {
+            self.estimated_usage = club.start_loans(self.cart.permanent_loans());
+        }
+        Ok(())
+    }
+
     fn start_run(&mut self, origin: Tile) {
         if let Some(run) = &mut self.run {
             // Resume after the floor-only group. Its live ID mappings and
             // any skipped operations must survive the delayed spare drop.
             run.helper = self.helper.clone();
             run.staging = self.staging.take();
+            if !self.accepted_trigger {
+                run.check_triggers_next();
+            }
             self.stage = Stage::Run;
             return;
         }
+        self.eta = Default::default();
         let mut run = Run::new(
             origin,
             self.landing_base(),
             self.helper.clone(),
             self.staging.take(),
         );
+        // Recheck after a delayed drop in Run so the player can resolve
+        // new obstructions without losing an already placed helper.
+        if self.helper.is_some() && !self.accepted_trigger {
+            run.check_triggers_next();
+        }
         run.floor_base = self.base;
+        run.condition_source = if self.cart.forced.contains(crate::staging::CONDITION) {
+            Source::Owned
+        } else {
+            self.options.source
+        };
         run.terrain = self.terrain.clone();
+        run.floor = self.floor.clone();
         run.wired_states = self.wired_states;
         if let Some(part) = self.partial.as_ref() {
-            // Same trigger isolation as a recoverable error skipped mid-paste.
+            // Report unavailable pieces and omitted settings alongside later skips.
             run.skipped = part.items + part.settings;
         }
         self.run = Some(run);
@@ -335,7 +389,11 @@ impl Import {
         } else {
             "Paste complete"
         };
-        self.message = format!("{action}. {summary}.");
+        self.message = if summary.is_empty() {
+            format!("{action}.")
+        } else {
+            format!("{action}. {summary}.")
+        };
         if self.temporary
             && let Some(pickup) = self.kit.next_pickup(self.helper.as_ref())
         {
@@ -343,9 +401,23 @@ impl Import {
             self.stage = Stage::Return;
             return;
         }
-        self.end()
+        self.finish_conditions()
     }
+
+    fn finish_conditions(&mut self) {
+        if let Some(stage) = self.run.as_mut().and_then(|run| run.staging.as_mut())
+            && stage.return_conditions(&mut self.message)
+        {
+            self.stage = Stage::Return;
+            return;
+        }
+        self.end();
+    }
+
     pub(super) fn end(&mut self) {
+        self.kit.discard_initial_stock();
+        self.floor.clear();
+        self.kit.owned_tiles = None;
         self.clear_ghosts();
         if self.restore_floor() {
             return;
@@ -381,10 +453,6 @@ impl Import {
             self.kit.track(&f);
             self.check_edits(self.anchor.unwrap())?;
             self.preset.check_outside()?;
-            self.recipe.check_existing_triggers(self.anchor.unwrap())?;
-            if let Some(stage) = &mut self.staging {
-                stage.check(true)?;
-            }
             self.start_run(self.anchor.unwrap());
         }
         Ok(())
@@ -460,8 +528,9 @@ impl Import {
     }
 
     pub(super) fn return_spares(&mut self) {
-        if !self.kit.returning(&mut self.picking_up, &mut self.message) {
-            self.end();
+        if self.picking_up.is_none() || !self.kit.returning(&mut self.picking_up, &mut self.message)
+        {
+            self.finish_conditions();
         }
     }
 }

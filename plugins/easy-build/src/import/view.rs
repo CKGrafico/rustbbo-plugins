@@ -1,5 +1,94 @@
 //! Paste controls. Drawing the room overlay is handled separately.
 use super::*;
+use crate::restore::{Match, Recovery, VariableAction};
+
+const ACTIVATION: &str =
+    "Continuing may activate unfinished WIREDs, even with a temporary condition.";
+
+// These choices never inherit the automatic skip setting.
+fn recovery_controls(ui: &mut Ui, mode: Recovery, reason: &str) -> errors::Action {
+    let (retry, accept, warning) = match mode {
+        Recovery::Normal => return errors::Action::Wait,
+        Recovery::Obstruction | Recovery::ExistingTrigger => {
+            ("Retry", "Continue anyway", ACTIVATION)
+        }
+        Recovery::Ambiguous => (
+            "Recheck",
+            "Skip",
+            "Skip leaves uncertain items unlinked. Check the tile and any stack tile yourself.",
+        ),
+        Recovery::TriggerDrop => (
+            "Retry",
+            "Skip",
+            "A late trigger may stay parked. Check the trigger area after pasting.",
+        ),
+        Recovery::TriggerMove => (
+            "Retry",
+            "Skip",
+            "This trigger may stay parked. Check its position after pasting.",
+        ),
+        Recovery::Condition => (
+            "Retry",
+            "Skip",
+            "A late condition may stay in the room. Skipping can leave triggers active.",
+        ),
+        Recovery::LeavePlacement => (
+            "Retry",
+            "Skip",
+            "Skipping can leave furniture or a stack tile out of place.",
+        ),
+        Recovery::ReturnHelper | Recovery::ReturnSnapshot => (
+            "Retry",
+            "Leave in place",
+            "You may need to return the furniture or stack tile yourself.",
+        ),
+    };
+    errors::reason(ui, reason);
+    ui.text(warning).small();
+    let mut action = errors::Action::Wait;
+    ui.row(|ui| {
+        if ui.button(retry).clicked() {
+            action = errors::Action::Retry;
+        } else if ui.button(accept).clicked() {
+            action = errors::Action::Skip;
+        }
+    });
+    action
+}
+
+fn variable_choice(ui: &mut Ui, name: &str, class: &str, state: Match) -> Option<VariableAction> {
+    ui.text(format!("{name} · {}", crate::labels::named(class)))
+        .bold()
+        .tip(class);
+    ui.text("The new box stays unconfigured. Choose how to handle WIREDs that use this variable.")
+        .small();
+    match state {
+        Match::Checking => {
+            ui.text("Checking room variables…").small();
+        }
+        Match::Unavailable => {
+            ui.text("Could not verify the room variables.");
+        }
+        Match::Mismatch => {
+            ui.text("Reuse requires one variable with the exact same name and type.");
+        }
+        Match::Exact => {}
+    }
+    let mut choice = None;
+    ui.row(|ui| {
+        if ui.button("Skip linked WIREDs").clicked() {
+            choice = Some(VariableAction::Skip);
+        }
+        if matches!(state, Match::Exact) {
+            if ui.button("Use existing variable").clicked() {
+                choice = Some(VariableAction::Reuse);
+            }
+        } else if !matches!(state, Match::Checking) && ui.button("Check again").clicked() {
+            choice = Some(VariableAction::Check);
+        }
+    });
+    choice
+}
 
 impl Import {
     fn spare_alternatives(&mut self, ui: &mut Ui, club: &mut Club) {
@@ -28,9 +117,12 @@ impl Import {
             {
                 let f = &self.preset.furni[i];
                 let at = (job.origin.x + f.location.x, job.origin.y + f.location.y).into();
-                ui.text(crate::mover::Replacement::floor_error(&f.class_name, at))
-                    .bold()
-                    .color(Color::rgb(157, 35, 37));
+                ui.text(crate::mover::Replacement::floor_error(
+                    &crate::labels::named(&f.class_name),
+                    at,
+                ))
+                .bold()
+                .color(Color::rgb(157, 35, 37));
                 return;
             }
             if job
@@ -144,6 +236,10 @@ impl Import {
     // True means back to the save list. Closing the window alone never aborts
     // a job which the player has already confirmed.
     pub fn view(&mut self, ui: &mut Ui, club: &mut Club, size: &mut String, style: Style) -> bool {
+        if self.rules.draft.is_some() && self.can_change_source() {
+            self.inventory_rules_ui(ui, club);
+            return false;
+        }
         if self.floor_wait.is_some() {
             ui.title("Pasting");
             ui.text(if self.reload_pending() {
@@ -177,7 +273,9 @@ impl Import {
         if self.replacement.is_some() {
             ui.title(match self.stage {
                 Stage::End => "Replacement summary",
-                Stage::Drop | Stage::Run | Stage::Return => "Placing replacements",
+                Stage::PrepareSpare | Stage::Drop | Stage::Run | Stage::Return => {
+                    "Placing replacements"
+                }
                 _ => "Replacement preview",
             });
             if self.replacement_footprint_only(style) && !self.placing() && self.stage != Stage::End
@@ -190,7 +288,7 @@ impl Import {
                 Stage::Whole => "Paste room",
                 Stage::Check if self.using_saved_position() => "Pasting",
                 Stage::Preview | Stage::Check | Stage::Ready => "Paste preview",
-                Stage::Drop | Stage::Run | Stage::Return => "Pasting",
+                Stage::PrepareSpare | Stage::Drop | Stage::Run | Stage::Return => "Pasting",
                 Stage::End => "Paste summary",
                 Stage::Missing => "Paste",
                 Stage::Inventory | Stage::Stock | Stage::Allocate if self.reusing => {
@@ -211,16 +309,37 @@ impl Import {
                 club,
             );
         }
+        if self.can_choose_types() {
+            let mut opening = false;
+            ui.row(|ui| {
+                opening = ui.link("Force inventory by type").clicked();
+                if !self.rules.selected.is_empty() {
+                    ui.text(format!("({})", self.rules.selected.len())).small();
+                }
+            });
+            if opening {
+                self.open_inventory_rules();
+                return false;
+            }
+        }
         if self.replacement.is_none() && !self.in_preview() && !self.placing() {
             ui.text(&self.file).small();
         }
         match self.stage {
+            // Check the allocation before a changed inventory could let a
+            // whole-room paste edit the floorplan without the forced items.
+            Stage::Whole if self.rules.recheck => self.refresh(club),
             Stage::Whole => self.whole_ui(ui),
             Stage::Check if self.using_saved_position() => {
                 ui.text("Checking the room...");
             }
             Stage::Reading => {
-                ui.progress("Reading JSON", self.reader.as_ref().unwrap().fraction());
+                self.reader.as_ref().unwrap().progress().status(
+                    ui,
+                    "Reading JSON",
+                    &mut self.eta,
+                    false,
+                );
             }
             Stage::Partial | Stage::Plan | Stage::Prepare | Stage::Validate => {
                 ui.text("Checking placements and WIRED links…");
@@ -245,7 +364,7 @@ impl Import {
             }
             Stage::Missing => self.missing_ui(ui, club),
             Stage::Preview | Stage::Check | Stage::Ready => self.preview_ui(ui, club, style),
-            Stage::Drop => self.drop_ui(ui),
+            Stage::PrepareSpare | Stage::Drop => self.drop_ui(ui),
             Stage::Run => self.progress_ui(ui),
             Stage::Return => {
                 ui.text("Finishing…");
@@ -337,7 +456,9 @@ impl Import {
             for (code, count) in self.preset.wall_items.iter().skip(self.wall_page).take(n) {
                 ui.id(code.clone(), |ui| {
                     ui.row(|ui| {
-                        ui.text(format!("{count} x {code}")).small();
+                        ui.text(format!("{count} x {}", crate::labels::named(code)))
+                            .small()
+                            .tip(code);
                         if ui.button("Inventory").clicked() {
                             self.message = crate::walls::place(code, true);
                         }
@@ -356,7 +477,10 @@ impl Import {
         } else if !self.club_status.is_empty() {
             ui.text(&self.club_status).small();
         }
-        if self.cart.capacity_shortage > 0 {
+        if self.cart.forced_missing {
+            ui.text("Not enough inventory for the selected types.")
+                .bold();
+        } else if self.cart.capacity_shortage > 0 {
             ui.text(format!(
                 "Builders' Club needs {} more free slots.",
                 self.cart.capacity_shortage
@@ -368,15 +492,10 @@ impl Import {
             ui.text("Availability check incomplete").bold();
         }
         if !self.cart.missing.is_empty() {
+            let n = crate::walls::page(ui, &mut self.missing_page, self.cart.missing.len());
             ui.list((25 * self.cart.missing.len() as u32).clamp(26, 118), |ui| {
-                for missing in self.cart.missing.iter().take(100) {
-                    ui.text(missing);
-                }
-                if self.cart.missing.len() > 100 {
-                    ui.text(format!(
-                        "And {} other classes.",
-                        self.cart.missing.len() - 100
-                    ));
+                for missing in self.cart.missing.iter().skip(self.missing_page).take(n) {
+                    ui.text(crate::labels::shortage(missing)).tip(missing);
                 }
             });
         }
@@ -404,7 +523,7 @@ impl Import {
             }
         }
         ui.row(|ui| {
-            if shortage && self.replacement.is_none() {
+            if shortage && self.replacement.is_none() && !self.cart.forced_missing {
                 ui.enabled(available > 0, |ui| {
                     if ui.button("Paste the preset anyway").clicked() && available > 0 {
                         self.stage = Stage::Partial;
@@ -420,23 +539,13 @@ impl Import {
         });
     }
 
-    fn preview_ui(&mut self, ui: &mut Ui, club: &mut Club, style: Style) {
-        if self.replacement.is_none() {
-            let turns = crate::turn_controls(ui, self.rotation.turns);
-            if let Err(why) = self.turn(turns) {
-                self.message = why;
-            }
-        }
+    fn preset_information(&self, ui: &mut Ui) {
         let area = match (self.cart.width, self.cart.height) {
             (1, 1) => "1 tile".to_owned(),
             (w, h) => format!("{w} × {h} tiles"),
         };
         let contents = crate::contents(self.cart.items.len(), self.recipe.saves);
         ui.text(format!("{area}, {contents}")).bold();
-        let note = self.partial_note();
-        if !note.is_empty() {
-            ui.text(&note).bold();
-        }
         let loans = self.cart.permanent_loans();
         let owned = self.cart.items.len() - loans;
         let mut summary = match self.options.source {
@@ -449,29 +558,81 @@ impl Import {
         {
             summary.push_str(match spare {
                 crate::supply::Supply::Club(_) => " · includes stack tile from BC",
-                crate::supply::Supply::Owned(_) => " · includes stack tile from inventory",
+                crate::supply::Supply::Owned(_) | crate::supply::Supply::ByKind(_) => {
+                    " · includes stack tile from inventory"
+                }
             });
         }
         ui.text(summary).small();
-        if self.options.source == Source::PreferClub && owned > 0 {
+        if self.options.source == Source::PreferClub && owned > 0 && self.rules.selected.is_empty()
+        {
             ui.text("Inventory fallback for items without a verified BC offer or free slot.")
                 .small();
+        }
+        let outside = self.preset.outside_count();
+        if outside > 0 {
+            ui.text(format!(
+                "Keeping {} in this room.",
+                crate::count(outside, "outside link")
+            ))
+            .small();
+        }
+        if self.direct {
+            ui.text("Ready on the existing surface. No stack tile needed.")
+                .small();
+        }
+        if self.stage == Stage::Ready && !self.direct {
+            if let Some(stage) = &self.staging
+                && let Some(t) = stage.anchor()
+            {
+                ui.text(format!(
+                    "Triggers at ({}, {}), height {:.2}",
+                    t.x, t.y, stage.height
+                ))
+                .small();
+            }
+            if self.options.drop_spare
+                && let Some(t) = self.parking
+            {
+                ui.text(format!("Stack tile at ({}, {})", t.x, t.y)).small();
+            }
+        }
+    }
+
+    fn preview_ui(&mut self, ui: &mut Ui, club: &mut Club, style: Style) {
+        if self.replacement.is_none() {
+            let turns = crate::turn_controls(ui, self.rotation.turns);
+            if let Err(why) = self.turn(turns) {
+                self.message = why;
+            }
+        }
+        let note = self.partial_note();
+        if !note.is_empty() {
+            ui.text(&note).bold();
         }
         if self.cart.club_count > 0 && club.remaining().is_none() {
             ui.text("BC allowance unconfirmed.").small();
         }
-        if self.preset.outside_count() > 0 {
-            ui.text(format!(
-                "Keeping {} in this room.",
-                crate::count(self.preset.outside_count(), "outside link")
-            ))
-            .small();
+        if self.skipped_foreign_links {
+            ui.text("Skipped links to furniture in other rooms.")
+                .small();
+        }
+        if ui
+            .link(if self.show_info {
+                "Hide information"
+            } else {
+                "Advanced information"
+            })
+            .clicked()
+        {
+            self.show_info = !self.show_info;
+        }
+        if self.show_info {
+            self.preset_information(ui);
         }
         ui.separator();
-        if self.direct {
-            ui.text("Ready on the existing surface. No stack tile needed.")
-                .small();
-        } else if self.options.drop_spare
+        if !self.direct
+            && self.options.drop_spare
             && self.cart.spare.is_none()
             && (!self.automatic || self.stage == Stage::Ready)
         {
@@ -511,20 +672,6 @@ impl Import {
             if self.recipe.trigger_count > 0 || (self.options.drop_spare && !self.direct) {
                 ui.separator();
                 let count = self.recipe.trigger_count;
-                if let Some(stage) = &self.staging
-                    && let Some(t) = stage.anchor()
-                {
-                    ui.text(format!(
-                        "Triggers at ({}, {}), height {:.2}",
-                        t.x, t.y, stage.height
-                    ))
-                    .small();
-                }
-                if self.options.drop_spare
-                    && let Some(t) = self.parking
-                {
-                    ui.text(format!("Stack tile at ({}, {})", t.x, t.y)).small();
-                }
                 if self.picker == Picking::Area {
                     ui.text("Click an empty spot for the triggers.")
                         .bold()
@@ -611,21 +758,31 @@ impl Import {
     // A paused operation owns the main panel until reviewed. Return true
     // whenever we drew a prompt, even if a click just resolved it.
     pub(crate) fn issue_view(&mut self, ui: &mut Ui, club: &mut Club) -> bool {
-        if self.stage == Stage::Ready && self.trigger_review && self.picker == Picking::None {
+        if self.stage == Stage::Ready
+            && let Some(review) = self.trigger_review
+            && self.picker == Picking::None
+        {
             ui.title("Paste paused");
             ui.text("Trigger area blocked").bold();
-            ui.text(&self.message);
-            ui.text("Clear the area before retrying or choose a new spot in the preview.")
-                .small();
-            ui.row(|ui| {
-                if ui.button("Retry").clicked() {
+            match recovery_controls(ui, review, &self.message) {
+                errors::Action::Wait => {
+                    if ui.button("Review placement").clicked() {
+                        self.trigger_review = None;
+                    }
+                }
+                choice => {
+                    if matches!(choice, errors::Action::Skip) {
+                        if review == Recovery::ExistingTrigger {
+                            self.accepted_trigger = true;
+                        } else {
+                            self.accepted_area = true;
+                        }
+                    }
                     if let Err(why) = self.begin(club) {
                         self.message = why;
                     }
-                } else if ui.button("Review placement").clicked() {
-                    self.trigger_review = false;
                 }
-            });
+            }
             return true;
         }
         let Some(title) = self.paused_review() else {
@@ -633,9 +790,6 @@ impl Import {
         };
         ui.title("Paste paused");
         ui.text(title).bold();
-        if !self.run.as_ref().is_some_and(|run| run.lost_item) {
-            ui.text("Fix the problem in the room, then choose Retry. Closing this window keeps the paste paused.").small();
-        }
         self.progress_ui(ui);
         true
     }
@@ -652,27 +806,65 @@ impl Import {
         };
         let progress = run.progress(&self.recipe);
         if run.stopping {
-            progress.status(ui, label);
+            progress.status(ui, label, &mut self.eta, true);
         } else {
-            progress.show(ui, label);
+            progress.show(ui, label, &mut self.eta, run.paused.is_some());
         }
-        if let Some(reason) = &run.paused {
-            let context = run.status(&self.recipe, &self.preset);
+        let removed = run.lost_item();
+        let duplicate = run.choosing_variable();
+        if !removed
+            && !duplicate
+            && let Some(reason) = &run.paused
+        {
+            let context = crate::labels::describe(
+                &run.status(&self.recipe, &self.preset),
+                run.active_code(&self.recipe, &self.preset),
+            );
             if !reason.starts_with(&context) {
                 ui.text(context).small();
             }
         }
-        if !run.stopping || run.paused.is_some() {
-            let can_skip = run.can_skip();
-            if self.recipe.trigger_count > 0 && (can_skip || run.always_skip || run.skipped > 0) {
-                ui.text("Skipping a step leaves triggers parked for review.")
-                    .small();
+        if !run.stopping
+            && run.paused.is_none()
+            && let Some(code) = run.active_code(&self.recipe, &self.preset)
+        {
+            ui.text(crate::labels::named(code)).small().tip(code);
+        }
+        let can_skip = run.can_skip();
+        if removed {
+            if let Some(reason) = &run.paused {
+                ui.text(reason);
             }
+            ui.text(
+                "Continue skips missing furniture and any remaining WIRED settings that need it.",
+            );
+        }
+        if !run.stopping
+            && self.recipe.trigger_count > 0
+            && (removed || duplicate || can_skip || run.always_skip || run.skipped > 0)
+        {
+            ui.text("After a skip, triggers still move and may activate incomplete WIREDs.")
+                .small();
+        }
+        if let Some((name, class, state)) = run.variable_prompt(&self.preset, &self.recipe) {
+            if let Some(choice) = variable_choice(ui, name, class, state) {
+                run.choose_variable(&self.preset, &self.recipe, choice);
+            }
+        } else if !removed
+            && run.recovery != Recovery::Normal
+            && let Some(reason) = run.paused.as_deref()
+        {
+            match recovery_controls(ui, run.recovery, reason) {
+                errors::Action::Wait => {}
+                errors::Action::Retry => run.retry(),
+                errors::Action::Skip => run.accept_warning(&self.preset, &self.recipe),
+            }
+        } else if !removed && (!run.stopping || run.paused.is_some()) {
             match errors::controls(
                 ui,
                 run.paused.as_deref(),
                 (!review).then_some(&mut run.always_skip),
-                !run.lost_item,
+                true,
                 can_skip,
             ) {
                 errors::Action::Retry => run.retry(),
@@ -682,16 +874,23 @@ impl Import {
                 errors::Action::Wait => {}
             }
         }
-        if ui
-            .button(if run.stopping {
-                "Stop immediately"
-            } else {
-                "Stop pasting"
-            })
-            .clicked()
-        {
+        let mut stop = false;
+        ui.row(|ui| {
+            if removed && ui.button("Continue").clicked() {
+                run.continue_without_removed(&self.preset, &self.recipe);
+            }
+            stop = ui
+                .button(if run.stopping {
+                    "Stop immediately"
+                } else {
+                    "Stop pasting"
+                })
+                .clicked();
+        });
+        if stop {
             if self.kit.busy() && !self.kit.releasing_idle() {
                 run.stopping = true;
+                run.paused = None;
             } else if run.cancel() {
                 self.finish(true);
             }
