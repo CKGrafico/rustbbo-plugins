@@ -38,8 +38,8 @@ jobs:
           git clone -q --depth 1 --branch "$tag" https://github.com/michyaraque/rustbbo client
           api=$(sed -n 's/^pub const API: u32 = \([0-9]*\);$/\1/p' client/crates/plugins/src/lib.rs)
           echo "list=catalogue-$api" >> "$GITHUB_OUTPUT"
-          rustup toolchain install stable --profile minimal
-          cargo install -q --locked --path client/crates/cargo_plugin --root tool
+          CARGO_PROFILE_RELEASE_OPT_LEVEL=0 CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 \
+            cargo install -q --locked --path client/crates/cargo_plugin --root tool
           tar -cf tool.tar tool/bin client/Cargo.toml client/crates/plugins client/crates/plugin_macros \
             client/crates/client/src/modules/client_plugins/manager/shop/source.rs
       - name: Find the plugins with a new version
@@ -53,7 +53,7 @@ jobs:
           sh tools/new.sh before.json "$commit" > new
           cat new
           echo "names=$(jq -Rnc '[inputs]' new)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: tool
           path: tool.tar
@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: tool
       - name: Pack it
@@ -82,10 +82,10 @@ jobs:
           tar -xf tool.tar
           mkdir -p plugins/.cargo
           printf '[patch."https://github.com/michyaraque/rustbbo"]\nplugins = { path = "%s/client/crates/plugins" }\n' "$PWD" > plugins/.cargo/config.toml
-          rustup toolchain install stable --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup target add wasm32-unknown-unknown
           export PATH="$PWD/tool/bin:$PATH"
           cd "plugins/$NAME" && cargo update -q plugins && cargo fetch --locked && cargo plugin pack --to "$GITHUB_WORKSPACE/dist"
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: plugin-${{ matrix.name }}
           path: dist
@@ -107,11 +107,11 @@ jobs:
         with:
           persist-credentials: false
           path: code
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         with:
           name: tool
           path: packed/tool
-      - uses: actions/download-artifact@v6
+      - uses: actions/download-artifact@v8
         if: needs.tool.outputs.names != '[]'
         with:
           pattern: plugin-*
