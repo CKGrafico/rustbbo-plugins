@@ -22,10 +22,8 @@ jobs:
           persist-credentials: false
       - name: Find the plugins that change
         id: changed
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          git diff --name-only "$BASE"...HEAD > files
+          git diff --name-only HEAD^1 HEAD > files
           if grep -qv '^plugins/' files; then echo "::error::change only the folder of your plugin"; exit 1; fi
           cut -d/ -f2 files | sort -u > names
           cat names
