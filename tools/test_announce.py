@@ -1,6 +1,6 @@
 import unittest
 
-from announce import LETTERS, messages
+from announce import LETTERS, changed, form, messages
 
 
 def plugin(name, version, **others):
@@ -8,8 +8,8 @@ def plugin(name, version, **others):
             "authors": ["Pip"], "icon": "icon.png", **others}
 
 
-def told(before, now):
-    return messages({"plugins": before}, {"plugins": now}, "abc", "7")
+def told(before, now, cards=()):
+    return messages(changed({"plugins": before}, {"plugins": now}), "abc", "7", cards)
 
 
 def embeds(before, now):
@@ -46,6 +46,20 @@ class Messages(unittest.TestCase):
         for message in said:
             letters = sum(len(embed["title"]) + len(embed["description"]) + len(embed["footer"]["text"]) for embed in message["embeds"])
             self.assertLessEqual(letters, 6000)
+
+    def test_a_plugin_goes_with_its_card_and_without_one_with_its_icon(self):
+        lamp, sofa = told([plugin("bed", "1.0.0")], [plugin("lamp", "1.0.0"), plugin("sofa", "1.0.0")], {"lamp": b"PNG"})[0]["embeds"]
+        self.assertEqual(lamp["image"]["url"], "attachment://lamp.png")
+        self.assertNotIn("image", sofa)
+        self.assertTrue(sofa["thumbnail"]["url"].endswith("/abc/plugins/sofa/images/icon.png"))
+
+    def test_the_form_has_the_cards_of_its_message_and_no_others(self):
+        cards = {"lamp": b"the lamp", "sofa": b"the sofa"}
+        body, kind = form(told([plugin("bed", "1.0.0")], [plugin("lamp", "1.0.0")], cards)[0], cards)
+        self.assertIn(b'name="files[0]"; filename="lamp.png"', body)
+        self.assertIn(b"the lamp", body)
+        self.assertNotIn(b"the sofa", body)
+        self.assertTrue(body.endswith(f"--{kind.split('=')[1]}--\r\n".encode()))
 
 
 if __name__ == "__main__":

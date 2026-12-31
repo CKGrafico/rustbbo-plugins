@@ -180,4 +180,6 @@ jobs:
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_PLUGINS_WEBHOOK }}
           DISCORD_ROLE: "1588282715784871947"
-        run: python3 code/tools/announce.py before/index.json dist/index.json
+        run: |
+          sudo apt-get install -y -qq python3-pil || true
+          python3 code/tools/announce.py before/index.json dist/index.json
