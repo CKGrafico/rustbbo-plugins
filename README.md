@@ -1,7 +1,7 @@
 # Plugins
 
 The plugins of [Rustbbo](https://github.com/michyaraque/rustbbo), all of them reviewed. The client shows this list, and installs
-and updates them from its own window.
+and updates them from its own window. Ideas, questions and new versions are in our [Discord](https://discord.gg/H7xDP8BHsY).
 
 | | |
 |---|---|
