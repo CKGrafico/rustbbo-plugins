@@ -39,37 +39,50 @@ impl Billing {
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Choice)]
+enum BotShape {
+    #[default]
+    #[label("Circle")]
+    Circle,
+    #[label("Squircle")]
+    Squircle,
+    #[label("Pebble")]
+    Pebble,
+    #[label("Hexagon")]
+    Hexagon,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Choice)]
 enum BotColor {
     #[default]
-    #[label("Turquoise")]
-    Teal,
-    #[label("Coral")]
-    Coral,
-    #[label("Amber")]
-    Amber,
-    #[label("Pink")]
-    Pink,
-    #[label("Violet")]
-    Violet,
+    #[label("Mint")]
+    Mint,
+    #[label("Sky")]
+    Sky,
+    #[label("Cobalt")]
+    Cobalt,
+    #[label("Lilac")]
+    Lilac,
+    #[label("Bubblegum")]
+    Bubblegum,
+    #[label("Cherry")]
+    Cherry,
+    #[label("Honey")]
+    Honey,
     #[label("Lime")]
     Lime,
-    #[label("Aqua")]
-    Aqua,
-    #[label("Slate")]
-    Slate,
 }
 
 impl BotColor {
     fn palette(self) -> (Color, Color, Color, Color) {
         match self {
-            Self::Teal => (Color::of(0x0f7794), Color::of(0x3fb0cf), Color::of(0xa6ecf7), Color::of(0x05303d)),
-            Self::Coral => (Color::of(0xd9534f), Color::of(0xf28379), Color::of(0xffd0c7), Color::of(0x4a1410)),
-            Self::Amber => (Color::of(0xe08a1e), Color::of(0xf7b955), Color::of(0xffe7a8), Color::of(0x4a2b00)),
-            Self::Pink => (Color::of(0xd957b0), Color::of(0xf28bd6), Color::of(0xffd1f0), Color::of(0x4a1240)),
-            Self::Violet => (Color::of(0x7c5cff), Color::of(0xaa95ff), Color::of(0xe0d8ff), Color::of(0x241757)),
-            Self::Lime => (Color::of(0x6aa32c), Color::of(0x9bd45c), Color::of(0xdcf5b0), Color::of(0x1f3b08)),
-            Self::Aqua => (Color::of(0x199e8f), Color::of(0x4fd0bd), Color::of(0xc4fff3), Color::of(0x063934)),
-            Self::Slate => (Color::of(0x5b6b82), Color::of(0x8ea2bd), Color::of(0xd9e4f2), Color::of(0x1a2230)),
+            Self::Mint => (Color::of(0xe0fff7), Color::of(0x6fe3bd), Color::of(0x2f9f84), Color::of(0x1c6b58)),
+            Self::Sky => (Color::of(0xe6f6ff), Color::of(0x45b6ff), Color::of(0x2a6fd6), Color::of(0x14407a)),
+            Self::Cobalt => (Color::of(0xe3eaff), Color::of(0x3b6cff), Color::of(0x2547c4), Color::of(0x111f6b)),
+            Self::Lilac => (Color::of(0xf6f0ff), Color::of(0xb9a2ff), Color::of(0x7e63e0), Color::of(0x4b368f)),
+            Self::Bubblegum => (Color::of(0xffeef8), Color::of(0xff7cc0), Color::of(0xd34b98), Color::of(0x85265c)),
+            Self::Cherry => (Color::of(0xffe1e3), Color::of(0xf43f4b), Color::of(0xb5203a), Color::of(0x6e1124)),
+            Self::Honey => (Color::of(0xfff8dc), Color::of(0xffc02e), Color::of(0xcc8d13), Color::of(0x755008)),
+            Self::Lime => (Color::of(0xf2ffd6), Color::of(0xa5dc3a), Color::of(0x6fa21f), Color::of(0x3f5f10)),
         }
     }
 }
@@ -85,6 +98,7 @@ struct Aideas {
     #[default("deepseek-v4.1-flash-fast")]
     model: String,
     billing: Billing,
+    shape: BotShape,
     color: BotColor,
     #[default(true)]
     send_inventory: bool,
@@ -133,6 +147,8 @@ struct Aideas {
     market_tick: u32,
     #[skip]
     retried: bool,
+    #[skip]
+    joy_until: Option<Duration>,
 }
 
 impl Aideas {
@@ -179,6 +195,7 @@ impl Aideas {
         self.waiting = None;
         self.waiting_raw.clear();
         self.market_tick = self.market_tick.wrapping_add(1);
+        self.joy_until = None;
         self.prompt.clear();
     }
 
@@ -271,6 +288,7 @@ impl Aideas {
                 return;
             }
             self.error = reason;
+            self.joy_until = None;
             self.asked.clear();
             self.sent.clear();
             self.waiting = None;
@@ -341,6 +359,7 @@ impl Aideas {
             self.history.remove(0);
         }
         self.prompt.clear();
+        self.joy_until = Some(Clock.open_for() + Duration::from_millis(1800));
     }
 
     fn copy(&mut self) {
@@ -359,70 +378,169 @@ impl Aideas {
         self.ask();
     }
 
+    fn draw_shape(&self, draw: &mut Sketch, color: Color, grow: i32, bob: i32) {
+        match self.shape {
+            BotShape::Circle => {
+                draw.circle((24, 23 + bob), (16 + grow) as u32).color(color);
+            }
+            BotShape::Squircle => {
+                let x = 8 - grow;
+                let y = 7 - grow;
+                let size = (32 + grow * 2) as u32;
+                let radius = (9 + grow) as u32;
+                let r = radius as i32;
+                let s = size as i32;
+                draw.rect((x + r, y), (size - radius * 2, size)).color(color);
+                draw.rect((x, y + r), (size, size - radius * 2)).color(color);
+                for (cx, cy) in [(x + r, y + r), (x + s - r, y + r), (x + r, y + s - r), (x + s - r, y + s - r)] {
+                    draw.circle((cx, cy + bob), radius).color(color);
+                }
+            }
+            BotShape::Pebble => {
+                for (cx, cy, radius) in [(18, 26 + bob, 12), (29, 25 + bob, 13), (26, 19 + bob, 11)] {
+                    draw.circle((cx, cy), (radius + grow) as u32).color(color);
+                }
+            }
+            BotShape::Hexagon => {
+                let radius = (17 + grow) as f32;
+                let mut corners = [(0, 0); 6];
+                for (at, corner) in corners.iter_mut().enumerate() {
+                    let angle = at as f32 * std::f32::consts::TAU / 6.0;
+                    *corner = ((24.0 + angle.cos() * radius).round() as i32, (23 + bob + (angle.sin() * radius).round() as i32));
+                }
+                draw.polygon(corners).color(color);
+            }
+        }
+    }
+
     fn draw_agent(&self, draw: &mut Sketch) {
-        let tick = Clock.open_for().as_millis() as i64;
-        let bob = if self.asking { ((tick / 180) % 2) as i32 } else { ((tick / 420) % 2) as i32 };
-        let blink = !self.asking && ((tick / 2100) % 6 == 0);
-        let look = match ((tick / 1200) % 4) as i32 {
-            0 => -1,
-            2 => 1,
-            _ => 0,
+        let now = Clock.open_for();
+        let tick = now.as_millis() as i64;
+        let joy = self.joy_until.is_some_and(|until| now < until);
+        let worried = !self.error.is_empty();
+        let mode = if self.asking { ((tick / 1500) % 4) as i32 } else { -1 };
+        let bob = if self.asking {
+            ((tick / 170) % 2) as i32
+        } else if joy {
+            if ((tick / 140) % 3) == 1 { -3 } else { 0 }
+        } else {
+            ((tick / 420) % 2) as i32
         };
-        let (body, light, shine, outline) = self.color.palette();
+        let blink = !self.asking && !joy && ((tick / 2100) % 6 == 0);
+        let look = if self.asking && mode == 3 {
+            match ((tick / 260) % 3) as i32 {
+                0 => -2,
+                1 => 0,
+                _ => 2,
+            }
+        } else if worried {
+            0
+        } else {
+            match ((tick / 1200) % 4) as i32 {
+                0 => -1,
+                2 => 1,
+                _ => 0,
+            }
+        };
+        let (lit, base, deep, dark) = self.color.palette();
+        let white = Color::WHITE;
         let glow = Color::of(0xf7c948);
         let pale = Color::of(0xffe98a);
-        draw.circle((24, 40), 8).color(outline).opacity(18);
-        for (cx, cy, r) in [
-            (24, 23 + bob, 16),
-            (13, 17 + bob, 8),
-            (35, 16 + bob, 8),
-            (12, 28 + bob, 8),
-            (36, 28 + bob, 8),
-            (17, 35 + bob, 8),
-            (31, 36 + bob, 8),
-            (24, 10 + bob, 7),
-        ] {
-            draw.circle((cx, cy), r).color(outline);
+        draw.rect((12, 42), (24, 2)).color(dark).opacity(18);
+        if self.asking && mode == 2 {
+            let pulse = ((tick / 240) % 3) as u32;
+            draw.circle((24, 23 + bob), 17 + pulse).color(lit).opacity(20);
         }
-        for (cx, cy, r) in [
-            (24, 23 + bob, 13),
-            (13, 17 + bob, 6),
-            (35, 16 + bob, 6),
-            (12, 28 + bob, 6),
-            (36, 28 + bob, 6),
-            (17, 35 + bob, 6),
-            (31, 36 + bob, 6),
-            (24, 10 + bob, 5),
-        ] {
-            draw.circle((cx, cy), r).color(body);
-        }
-        draw.circle((17, 18 + bob), 5).color(light);
-        draw.circle((14, 15 + bob), 3).color(shine);
-        if blink {
-            draw.rect((15 + look, 24 + bob), (5, 2)).color(outline);
-            draw.rect((28 + look, 24 + bob), (5, 2)).color(outline);
+        self.draw_shape(draw, dark, 1, bob);
+        self.draw_shape(draw, base, 0, bob);
+        let (hx, hy, hr, sx, sy) = match self.shape {
+            BotShape::Circle => (20, 18 + bob, 9, 17, 14 + bob),
+            BotShape::Squircle => (19, 17 + bob, 8, 16, 13 + bob),
+            BotShape::Pebble => (19, 19 + bob, 7, 16, 16 + bob),
+            BotShape::Hexagon => (19, 18 + bob, 7, 16, 15 + bob),
+        };
+        draw.circle((hx, hy), hr).color(lit).opacity(55);
+        draw.circle((sx, sy), 3).color(white).opacity(65);
+        let (dx, dy, dr) = match self.shape {
+            BotShape::Circle => (28, 29 + bob, 7),
+            BotShape::Squircle => (28, 29 + bob, 6),
+            BotShape::Pebble => (29, 28 + bob, 6),
+            BotShape::Hexagon => (27, 29 + bob, 5),
+        };
+        draw.circle((dx, dy), dr).color(deep).opacity(38);
+        let eye = if self.asking { 18 + bob } else { 20 + bob };
+        if joy {
+            for x0 in [18 + look, 27 + look] {
+                draw.rect((x0, eye + 3), (1, 2)).color(dark);
+                draw.rect((x0 + 1, eye + 1), (3, 2)).color(dark);
+                draw.rect((x0 + 4, eye + 3), (1, 2)).color(dark);
+            }
+        } else if blink || worried {
+            draw.rect((19 + look, eye + 4), (5, 2)).color(dark);
+            draw.rect((27 + look, eye + 4), (5, 2)).color(dark);
         } else {
-            let eye = if self.asking { 17 + bob } else { 21 + bob };
-            for x0 in [15 + look, 28 + look] {
-                draw.rect((x0 + 1, eye), (3, 1)).color(outline);
-                draw.rect((x0, eye + 1), (5, 6)).color(outline);
-                draw.rect((x0 + 1, eye + 7), (3, 1)).color(outline);
-                draw.rect((x0 + 1, eye + 2), (2, 2)).color(Color::WHITE);
+            for x0 in [18 + look, 26 + look] {
+                draw.rect((x0 + 1, eye), (3, 1)).color(dark);
+                draw.rect((x0, eye + 1), (5, 6)).color(dark);
+                draw.rect((x0 + 1, eye + 7), (3, 1)).color(dark);
+                draw.rect((x0 + 1, eye + 2), (2, 2)).color(white);
             }
         }
         if self.asking {
-            let dots = ((tick / 220) % 4) as i32;
-            for dot in 0..3 {
-                if dot <= dots {
-                    draw.circle((18 + dot * 6, 38 + bob), 2).color(pale);
+            match mode {
+                0 => {
+                    for dot in 0..3 {
+                        let phase = ((tick / 150) as i32 + dot) % 3;
+                        let lift = if phase == 0 { 2 } else { 0 };
+                        draw.circle((20 + dot * 4, 42 + bob - lift), 1).color(pale);
+                    }
+                }
+                1 => {
+                    let angle = (tick as f32 / 140.0) % std::f32::consts::TAU;
+                    for dot in 0..6 {
+                        let a = angle + dot as f32 * std::f32::consts::TAU / 6.0;
+                        let px = (24.0 + a.cos() * 19.0).round() as i32;
+                        let py = (23.0 + bob as f32 + a.sin() * 19.0).round() as i32;
+                        draw.circle((px, py), if dot % 2 == 0 { 2 } else { 1 }).color(glow).opacity(if dot % 2 == 0 { 90 } else { 55 });
+                    }
+                }
+                2 => {
+                    let angle = (tick as f32 / -160.0) % std::f32::consts::TAU;
+                    for dot in 0..4 {
+                        let a = angle + dot as f32 * std::f32::consts::TAU / 4.0;
+                        let px = (24.0 + a.cos() * 20.0).round() as i32;
+                        let py = (23.0 + bob as f32 + a.sin() * 20.0).round() as i32;
+                        draw.circle((px, py), 1).color(pale);
+                    }
+                }
+                _ => {
+                    let angle = (tick as f32 / 110.0) % std::f32::consts::TAU;
+                    for dot in 0..3 {
+                        let a = angle + dot as f32 * std::f32::consts::TAU / 3.0;
+                        let px = (24.0 + a.cos() * 20.0).round() as i32;
+                        let py = (23.0 + bob as f32 + a.sin() * 14.0).round() as i32;
+                        draw.circle((px, py), 1).color(glow);
+                    }
+                }
+            }
+        } else if worried {
+            if ((tick / 320) % 2) == 0 {
+                draw.circle((40, 7), 3).color(Color::RED);
+            }
+        } else {
+            let high = ((tick / 260) % 2) == 0;
+            let spark_y = if high { 4 } else { 6 };
+            draw.rect((40, spark_y), (3, 3)).color(glow);
+            draw.rect((38, spark_y + 1), (7, 2)).color(glow);
+            draw.rect((40, spark_y + 1), (3, 2)).color(pale);
+            if joy {
+                let beat = ((tick / 160) % 3) == 0;
+                let size = if beat { 3 } else { 2 };
+                for (cx, cy) in [(7, 9), (43, 25), (10, 38)] {
+                    draw.rect((cx - size / 2, cy), (size as u32, size as u32)).color(pale);
                 }
             }
         }
-        let high = ((tick / 260) % 2) == 0;
-        let sy = if high { 6 } else { 8 };
-        draw.rect((38, sy), (4, 4)).color(glow);
-        draw.rect((36, sy + 2), (8, 4)).color(glow);
-        draw.rect((38, sy + 2), (4, 4)).color(pale);
     }
 }
 
@@ -517,6 +635,7 @@ impl Aideas {
             }
             ui.input("Model", &mut self.model).longest(80);
             ui.choice("Billing", &mut self.billing);
+            ui.choice("Bot shape", &mut self.shape);
             ui.choice("Bot colour", &mut self.color);
             ui.toggle("Include my inventory", &mut self.send_inventory);
         });

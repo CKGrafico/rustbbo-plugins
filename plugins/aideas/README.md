@@ -23,7 +23,11 @@ Aideas never moves, uses, places or picks up anything, and never speaks, walks o
 - **Model**: any text model of your Console plan. Default `deepseek-v4.1-flash-fast`.
 - **Billing**: `OpenCode Go` (`/inference/go`) or `Pay as you go` (`/inference`).
 - **Include my inventory**: sends the codes, names, sizes and counts of your inventory. Off: only the room is sent.
+- **Bot shape**: Circle, Squircle, Pebble or Hexagon (like the botijo editor). Default Circle.
+- **Bot colour**: Mint, Sky, Cobalt, Lilac, Bubblegum, Cherry, Honey or Lime, with a soft gradient. Default Mint.
 - **Show as ghosts**: shows or hides the proposed furniture in the room.
+
+The bot is drawn in code (no image assets): it floats, blinks, looks around and sparkles; while thinking it cycles through four loading animations (bouncing dots, orbit spinner, pulse ring, scanning look with orbiting sparkles), celebrates with a hop and sparkles when an answer arrives, and shows a red pulse when something fails.
 
 ## Current limits
 
