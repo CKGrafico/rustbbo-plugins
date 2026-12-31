@@ -17,8 +17,8 @@ const ENDPOINT_PAY: &str = "https://opencode.ai/inference/openai/v1/chat/complet
 const KEY_FILE: &str = "key.json";
 const TAG: &str = "chat";
 const MOST_TURNS: usize = 6;
-const BLUEPRINT_TINT: Color = Color::of(0x8FD8FF);
-const BLUEPRINT_OUTLINE: Color = Color::of(0x2F8FDF);
+const BLUEPRINT_TINT: Color = Color::of(0xA8E6FF);
+const BLUEPRINT_OUTLINE: Color = Color::of(0x2F9BFF);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Choice)]
 enum Billing {
@@ -160,7 +160,7 @@ impl Aideas {
                 .direction(direction)
                 .state(piece.state)
                 .height(piece.z)
-                .opacity(55)
+                .opacity(72)
                 .tint(BLUEPRINT_TINT)
                 .outline(BLUEPRINT_OUTLINE)
                 .show();
