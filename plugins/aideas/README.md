@@ -1,0 +1,40 @@
+# Aideas
+
+Designs your room with AI in a chat, shows the plan as blue ghosts in the room and copies it as a preset for **Ezbuilder** or **Presets**.
+
+Made by CKGrafico. Needs Rustbbo with the plugins API and the `inventory`, `clipboard`, `shop` and `web` permissions.
+
+## What it does
+
+1. Open the chat with the bot icon in the bottom bar or with `:aideas`.
+2. Paste your OpenCode API key the first time. It is kept in a file of the plugin on this computer, apart from its settings, and the settings fold at the top lets you change the key, model, billing or inventory sharing later.
+3. Tell the bot what you want, for example *a cosy reading corner with what I have*, or click one of the suggested prompts.
+4. Aideas sends the conversation, the room size and a compact list of the furniture in the room (and of your inventory, if you allow it) to OpenCode. The conversation is remembered, so you can refine the room: *move that chair to the corner*, *raise everything 2 blocks*, *put a lamp on the table*.
+5. You can also ask questions: *how much is that dragon worth?*, *how many plants like this one are for sale now?*. Aideas asks the hotel marketplace for the prices and offers of that piece and answers with the data.
+6. The answer is validated: only furniture that exists in the room or in your inventory, inside the room, with no more pieces than you have and with its height. Pieces that cannot be placed are left out and counted. Questions that do not change the layout keep the current plan.
+7. The plan is shown in the chat and as **blue ghost furniture in the room**, only for you: you see it before building it. The bot skips/blinks while idle and shows little dots while thinking.
+8. **Copy preset** copies a G-Presets JSON (with heights in `z`). Use **Ezbuilder -> Library -> From clipboard** and paste it, or leave the file in `presets.data` and restart for **Presets**.
+
+Aideas never moves, uses, places or picks up anything, and never speaks, walks or trades. The builders do that, with their own checks and your rights.
+
+## Settings (fold at the top of the chat)
+
+- **OpenCode API key**: a Console API key, saved in `key.json` of the plugin.
+- **Model**: any text model of your Console plan. Default `deepseek-v4.1-flash-fast`.
+- **Billing**: `OpenCode Go` (`/inference/go`) or `Pay as you go` (`/inference`).
+- **Include my inventory**: sends the codes, names, sizes and counts of your inventory. Off: only the room is sent.
+- **Show as ghosts**: shows or hides the proposed furniture in the room.
+
+## Current limits
+
+- Floor furniture only, without wall items, colours or wired boxes. Height (`z`) is supported.
+- It needs a room and at least one piece of furniture to design with.
+- The browser version needs the OpenCode endpoint to allow cross-origin requests.
+- The floating circular button and movable overlay of web widgets is not part of the Rustbbo plugins API yet: the bot lives in the bottom bar and its chat opens as a client window.
+
+## Development
+
+```
+cargo plugin check
+cargo plugin dev
+```
