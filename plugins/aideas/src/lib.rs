@@ -104,6 +104,8 @@ struct Aideas {
     send_inventory: bool,
     #[default(true)]
     show_ghosts: bool,
+    #[default(true)]
+    hide_room: bool,
     prompt: String,
     #[skip]
     api_key: String,
@@ -154,6 +156,9 @@ struct Aideas {
 impl Aideas {
     fn show(&mut self) {
         Scenery.remove_ghosts();
+        if self.hide_room {
+            Things::Furni.hide();
+        }
         for piece in &self.pieces {
             let direction = Direction::ALL.get(piece.rotation.rem_euclid(8) as usize).copied().unwrap_or(Direction::North);
             Ghost::new(&piece.code, (piece.x, piece.y))
@@ -171,6 +176,7 @@ impl Aideas {
     fn hide(&mut self) {
         if self.ghosts {
             Scenery.remove_ghosts();
+            Things::Furni.clean();
             self.ghosts = false;
         }
     }
@@ -625,6 +631,12 @@ impl Aideas {
             ui.choice("Bot shape", &mut self.shape);
             ui.choice("Bot colour", &mut self.color);
             ui.toggle("Include my inventory", &mut self.send_inventory);
+            let hidden = ui.toggle("Hide the room behind the ghosts", &mut self.hide_room).changed();
+            if hidden && !self.hide_room {
+                Things::Furni.clean();
+            } else if hidden && self.hide_room && self.ghosts {
+                Things::Furni.hide();
+            }
         });
         match Room.info() {
             Some(room) => {

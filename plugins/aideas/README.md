@@ -26,6 +26,7 @@ Aideas never moves, uses, places or picks up anything, and never speaks, walks o
 - **Bot shape**: Circle, Squircle, Pebble or Hexagon (like the botijo editor). Default Circle.
 - **Bot colour**: Mint, Sky, Cobalt, Lilac, Bubblegum, Cherry, Honey or Lime, with a soft gradient. Default Mint.
 - **Show as ghosts**: shows or hides the proposed furniture in the room.
+- **Hide the room behind the ghosts**: on by default; hides the room's own furniture for you only while the ghosts are shown, so the proposal is seen clean. Off shows the ghosts over the real room.
 
 The bot is drawn in code (no image assets): it floats, blinks and looks around; while thinking it cycles through four loading animations (bouncing dots, orbit spinner, pulse ring, scanning look with orbiting dots), celebrates with a hop and happy eyes when an answer arrives, and shows a red pulse when something fails.
 
