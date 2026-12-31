@@ -28,6 +28,9 @@ WIDTH = SIZE[0] - PICTURE - TEXT + 20
 # The sizes at which a pixel of each font is a whole one.
 TITLE = ("Jersey10.ttf", 1400 / 75)
 SMALL = ("Silkscreen.ttf", 8)
+# How much bigger the pixels of the name are at the most, and at the least before it goes in two lines.
+LARGEST = 6
+SMALLEST = 4
 
 
 def grid():
@@ -39,17 +42,37 @@ def grid():
     return small.resize(SIZE, Image.Resampling.NEAREST)
 
 
-def words(text, font, scale):
-    """A mask of the text with its pixels made bigger, as much as asked if it fits."""
+def small(text, font):
+    """A mask of the text in which each pixel of the font is one."""
     face = ImageFont.truetype(FONTS / font[0], font[1])
     left, top, right, bottom = face.getbbox(text)
     mask = Image.new("1", (int(right - left) + 4, int(bottom - top) + 4))
     draw = ImageDraw.Draw(mask)
     draw.fontmode = "1"
     draw.text((1 - int(left), 1 - int(top)), text, font=face, fill=1)
-    mask = mask.crop(mask.getbbox())
-    scale = max(1, min(scale, WIDTH // mask.width))
-    return bigger(mask, scale)
+    return mask.crop(mask.getbbox())
+
+
+def fitting(masks, most):
+    """The same masks made bigger, all of them as much as the widest one lets."""
+    scale = max(1, min(most, WIDTH // max(mask.width for mask in masks)))
+    return [bigger(mask, scale) for mask in masks], scale
+
+
+def words(text, font, scale):
+    """A mask of the text with its pixels made bigger, as much as asked if it fits."""
+    return fitting([small(text, font)], scale)[0][0]
+
+
+def title(name):
+    """The name in one line, or in two when it would be too small in one, and how much bigger its pixels are."""
+    lines, scale = fitting([small(name, TITLE)], LARGEST)
+    parts = name.split()
+    if scale >= SMALLEST or len(parts) < 2:
+        return lines, scale
+    halves = [(" ".join(parts[:at]), " ".join(parts[at:])) for at in range(1, len(parts))]
+    masks = [[small(half, TITLE) for half in pair] for pair in halves]
+    return fitting(min(masks, key=lambda pair: max(mask.width for mask in pair)), LARGEST - 1)
 
 
 def bigger(image, scale):
@@ -90,17 +113,19 @@ def card(name, version, authors, icon, pictures=(), is_new=False):
     image.paste(side(pictures, icon), corner, slanted(EDGE))
     icon = bigger(icon, max(1, ICON // max(icon.size)))
     image.paste(icon, (LEFT + (ICON - icon.width) // 2, (SIZE[1] - icon.height) // 2), icon)
+    names, scale = title(name)
     lines = [
-        (words(f"New · {version}" if is_new else f"Version {version}", SMALL, PIXEL), NEW if is_new else RUST),
-        (words(name, TITLE, 6), CREAM),
-        (words(f"By {', '.join(authors)}", SMALL, PIXEL), MUTED),
+        (words(f"New · {version}" if is_new else f"Version {version}", SMALL, PIXEL), NEW if is_new else RUST, GAP),
+        *((mask, CREAM, 2 * scale) for mask in names[:-1]),
+        (names[-1], CREAM, GAP),
+        (words(f"By {', '.join(authors)}", SMALL, PIXEL), MUTED, 0),
     ]
-    y = (SIZE[1] - sum(mask.height for mask, _ in lines) - GAP * (len(lines) - 1)) // 2
-    for mask, color in lines:
+    y = (SIZE[1] - sum(mask.height + gap for mask, _, gap in lines)) // 2
+    for mask, color, gap in lines:
         if color == CREAM:
-            image.paste(SHADOW, (TEXT + 6, y + 6), mask)
+            image.paste(SHADOW, (TEXT + scale, y + scale), mask)
         image.paste(color, (TEXT, y), mask)
-        y += mask.height + GAP
+        y += mask.height + gap
     ImageDraw.Draw(image).rectangle((0, SIZE[1] - 8, SIZE[0], SIZE[1]), fill=RUST)
     return image
 
