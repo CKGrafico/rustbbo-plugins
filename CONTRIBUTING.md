@@ -10,6 +10,14 @@
 An example goes in `examples/` instead. It is code to read and copy: it is not built here and never appears in the client. It teaches
 one thing with little code, and its README says which.
 
+## Its icon
+
+It is the first thing a player sees of your plugin. Draw it on 40 by 40 real pixels, with a dark outline and flat tones: no
+gradients, no shine, no blurred edges, and never a picture made smaller or a small one enlarged.
+
+If you use Claude, ask it for the icon inside of this repository: the skill in
+[`.claude/skills/plugin-icon`](.claude/skills/plugin-icon/SKILL.md) tells it how, and has the tools to draw it and to check it.
+
 ## What is looked at
 
 - **It does what it says.** The description and the README tell a player what to expect.
