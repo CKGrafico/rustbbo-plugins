@@ -174,3 +174,10 @@ jobs:
           for picture in $(gh release view "$LIST" --json assets -q '.assets[].name | select(endswith(".png"))'); do
             gh release delete-asset "$LIST" "$picture" --yes
           done
+      # The plugins are already published: if Discord fails, the edition is still a good one.
+      - name: Tell Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_PLUGINS_WEBHOOK }}
+          DISCORD_ROLE: "1588282715784871947"
+        run: python3 code/tools/announce.py before/index.json dist/index.json
