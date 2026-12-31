@@ -126,9 +126,11 @@ jobs:
           mkdir dist before new
           tar -xf packed/tool/tool.tar
           if gh release view "$LIST" > /dev/null 2>&1; then
-            gh release download "$LIST" --dir before
+            gh release download "$LIST" --dir before --pattern index.json --pattern index.json.minisig
             key=$(sed -n 's/^pub const CATALOGUE_PUBLIC_KEY: &str = "\(.*\)";$/\1/p' client/crates/client/src/modules/client_plugins/manager/shop/source.rs)
             minisign -V -P "$key" -m before/index.json
+            # All of them in one file, because GitHub would count each one as a download of its plugin.
+            if gh release download "$LIST" --dir before --pattern plugins.tar; then tar -xf before/plugins.tar -C before; fi
           else
             echo '{"plugins":[]}' > before/index.json
           fi
@@ -139,6 +141,9 @@ jobs:
               cp "new/$name.plugin" dist/
             else
               hash=$(jq -r --arg id "$name" '.plugins[] | select(.id == $id) | .sha256' before/index.json)
+              if ! echo "$hash  before/$name.plugin" | sha256sum --check --status; then
+                gh release download "$LIST" --dir before --pattern "$name.plugin" --clobber
+              fi
               echo "$hash  before/$name.plugin" | sha256sum --check
               cp "before/$name.plugin" dist/
             fi
@@ -157,8 +162,15 @@ jobs:
       - name: Publish them
         run: |
           gh release view "$LIST" > /dev/null 2>&1 || gh release create "$LIST" --title "Plugins ($LIST)" --notes "Every plugin and the signed list the client reads."
+          # The counts of a file are lost when the next version takes its place. If they cannot be kept, nothing is published.
+          python3 code/tools/downloads.py --save downloads.json
+          cp downloads.json downloads.backup.json
+          gh release upload "$LIST" downloads.backup.json --clobber
+          gh release upload "$LIST" downloads.json --clobber
           if [ -n "$(ls new)" ]; then gh release upload "$LIST" new/*.plugin --clobber; fi
           gh release upload "$LIST" dist/index.json dist/index.json.minisig --clobber
+          (cd dist && tar -cf ../plugins.tar -- *.plugin)
+          gh release upload "$LIST" plugins.tar --clobber
           for picture in $(gh release view "$LIST" --json assets -q '.assets[].name | select(endswith(".png"))'); do
             gh release delete-asset "$LIST" "$picture" --yes
           done

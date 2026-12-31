@@ -7,6 +7,7 @@ and updates them from its own window.
 |---|---|
 | [`plugins/`](plugins) | the ones of the client, each in its folder |
 | [`examples/`](examples) | small ones to read, try and copy. They are not in the client |
+| [`downloads.json`](https://github.com/michyaraque/rustbbo-plugins/releases/latest/download/downloads.json) | how many times each plugin was downloaded, by version. It is in the release |
 
 ## Write one
 
