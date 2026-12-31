@@ -27,7 +27,7 @@ Aideas never moves, uses, places or picks up anything, and never speaks, walks o
 - **Bot colour**: Mint, Sky, Cobalt, Lilac, Bubblegum, Cherry, Honey or Lime, with a soft gradient. Default Mint.
 - **Show as ghosts**: shows or hides the proposed furniture in the room.
 
-The bot is drawn in code (no image assets): it floats, blinks, looks around and sparkles; while thinking it cycles through four loading animations (bouncing dots, orbit spinner, pulse ring, scanning look with orbiting sparkles), celebrates with a hop and sparkles when an answer arrives, and shows a red pulse when something fails.
+The bot is drawn in code (no image assets): it floats, blinks and looks around; while thinking it cycles through four loading animations (bouncing dots, orbit spinner, pulse ring, scanning look with orbiting dots), celebrates with a hop and happy eyes when an answer arrives, and shows a red pulse when something fails.
 
 ## Current limits
 

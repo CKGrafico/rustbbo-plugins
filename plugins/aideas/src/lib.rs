@@ -527,19 +527,6 @@ impl Aideas {
             if ((tick / 320) % 2) == 0 {
                 draw.circle((40, 7), 3).color(Color::RED);
             }
-        } else {
-            let high = ((tick / 260) % 2) == 0;
-            let spark_y = if high { 4 } else { 6 };
-            draw.rect((40, spark_y), (3, 3)).color(glow);
-            draw.rect((38, spark_y + 1), (7, 2)).color(glow);
-            draw.rect((40, spark_y + 1), (3, 2)).color(pale);
-            if joy {
-                let beat = ((tick / 160) % 3) == 0;
-                let size = if beat { 3 } else { 2 };
-                for (cx, cy) in [(7, 9), (43, 25), (10, 38)] {
-                    draw.rect((cx - size / 2, cy), (size as u32, size as u32)).color(pale);
-                }
-            }
         }
     }
 }
@@ -700,13 +687,12 @@ impl Aideas {
             ui.fold("Pieces", |ui| {
                 for (at, piece) in self.pieces.iter().enumerate() {
                     ui.id(at, |ui| {
-                        ui.text(format!(
-                            "{} · ({}, {}) · {}°",
-                            piece.code,
-                            piece.x,
-                            piece.y,
-                            piece.rotation * 45
-                        ));
+                        let line = if piece.z > 0.0 {
+                            format!("{} · ({}, {}) · {}° · z{}", piece.code, piece.x, piece.y, piece.rotation * 45, piece.z)
+                        } else {
+                            format!("{} · ({}, {}) · {}°", piece.code, piece.x, piece.y, piece.rotation * 45)
+                        };
+                        ui.text(line);
                     });
                 }
             });
@@ -735,5 +721,13 @@ impl Aideas {
             self.ask();
         }
         ui.text("Aideas only plans; Ezbuilder or Presets builds it.").small();
+    }
+
+    /// Asks Aideas a question or a room design and opens the chat.
+    #[command("aideas-ask")]
+    fn ask_command(&mut self, words: String) {
+        self.prompt = words;
+        self.ask();
+        Self::PANEL.open();
     }
 }
