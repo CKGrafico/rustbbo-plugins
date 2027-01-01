@@ -140,7 +140,7 @@ impl Agent {
         let turns = self.turns.clone();
         let asking = self.asking;
         let mut chosen: Option<&'static str> = None;
-        ui.list(170, |ui| {
+        ui.list(140, |ui| {
             if turns.is_empty() {
                 ui.boxed(|ui| {
                     ui.text("Hi, I'm Agent. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.");
@@ -372,7 +372,7 @@ impl Agent {
                     table.column("Average price", |day| day.1);
                     table.column("Sold", |day| day.2);
                 })
-                .height(96);
+                .height(80);
             }
         })
         .color(CARD_BG)
@@ -475,7 +475,7 @@ fn metric(ui: &mut Ui, label: &str, value: i32) {
 fn floor_preview(ui: &mut Ui, floor: &FloorProposal) {
     let rows = floor.rows.clone();
     let cols = rows.iter().map(Vec::len).max().unwrap_or(1).max(1);
-    let tile = (380 / cols as u32).clamp(4, 16);
+    let tile = (380 / cols as u32).clamp(4, 12);
     let width = tile * cols as u32;
     let height = tile * rows.len().max(1) as u32;
     ui.canvas(width, height, move |draw| {

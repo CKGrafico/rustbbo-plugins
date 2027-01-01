@@ -832,7 +832,7 @@ impl Events for Agent {
 #[actions]
 impl Agent {
     /// Plans a room with AI and copies it as a preset for Ezbuilder or Presets.
-    #[window("Agent", width = 440)]
+    #[window("Agent", width = 440, height = 560, resizable = true)]
     #[command("agent")]
     #[toolbar("icon.png", "Open Agent")]
     fn panel(&mut self, ui: &mut Ui) {
