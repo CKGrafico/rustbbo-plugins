@@ -59,8 +59,6 @@
   "words": "woorden",
   "You": "Jij",
   "Suggested plugin": "Voorgestelde plugin",
-  "Copy command": "Opdracht kopiëren",
-  "Copied": "Gekopieerd",
   "Floor plan": "Vloerplan",
   "Open floor editor": "Vloereditor openen",
   "Preview floor": "Vloer voorvertonen",
@@ -115,5 +113,9 @@
   "llama.cpp (local)": "llama.cpp (lokaal)",
   "Claude Code bridge (local)": "Claude Code-brug (lokaal)",
   "Agent settings": "Agent-instellingen",
-  "Furniture descriptions and states come from the furniture index by cebolla1.": "Meubelbeschrijvingen en -staten komen uit de meubelindex van cebolla1."
+  "Furniture descriptions and states come from the furniture index by cebolla1.": "Meubelbeschrijvingen en -staten komen uit de meubelindex van cebolla1.",
+  "Run": "Uitvoeren",
+  "Open window": "Venster openen",
+  "Done": "Klaar",
+  "The plugin could not run it": "De plugin kon het niet uitvoeren"
 }

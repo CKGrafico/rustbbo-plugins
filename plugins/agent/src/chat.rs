@@ -1,6 +1,6 @@
 use plugins::prelude::*;
 
-use crate::plan::FloorProposal;
+use crate::plan::{FloorProposal, SuggestionAction};
 use crate::{Agent, BotColor, BotShape, CARD_BORDER, CARD_BG, MarketCard, USER_BG};
 
 const SIDEBAR_WIDTH: u32 = 156;
@@ -380,23 +380,36 @@ impl Agent {
         let Some(suggestion) = self.suggestion.clone() else {
             return;
         };
-        let copied = self.command_copied;
-        let mut copy = false;
+        let done = self.command_done;
+        let mut run = false;
         ui.boxed(|ui| {
             ui.text("Suggested plugin").small();
-            ui.text(format!("{} · {}", suggestion.name, suggestion.run)).bold();
-            let label = if copied { "Copied" } else { "Copy command" };
+            ui.text(suggestion.label()).bold();
+            let label = if done {
+                "Done"
+            } else if matches!(suggestion.action, SuggestionAction::Open { .. }) {
+                "Open window"
+            } else {
+                "Run"
+            };
             if ui.button(label).clicked() {
-                copy = true;
+                run = true;
             }
         })
         .color(USER_BG)
         .border(CARD_BORDER)
         .round(10)
         .padding(8);
-        if copy {
-            Clipboard.write(suggestion.run.clone());
-            self.command_copied = true;
+        if run && !done {
+            let done = match &suggestion.action {
+                SuggestionAction::Run { command, words, .. } => Plugins.invoke(&suggestion.plugin, command, words),
+                SuggestionAction::Open { window } => Plugins.open(&suggestion.plugin, window),
+            };
+            if done {
+                self.command_done = true;
+            } else {
+                self.error = "The plugin could not run it".to_owned();
+            }
         }
     }
 

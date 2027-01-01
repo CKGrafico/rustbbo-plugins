@@ -1,23 +1,11 @@
 # Other plugins of this client
 
-Agent can suggest actions that another installed plugin already does. Agent cannot run them and never sends chat itself: the player runs the command or copies it with the button in the chat. Use this catalogue only to recognise requests that another plugin handles.
+Agent knows nothing about the plugins that are installed ahead of time. The user message lists the plugins that are running right now under "Plugins available now", with each plugin's id, description, category, commands (name, help and usage) and window titles. Use only that list; assume nothing about any plugin that is not in it.
 
-- presets · Presets: save parts of a room with their wired and build them again in another room. Commands: :presets, :ip, :ep, :abort.
-- easy-build · Ezbuilder: export and import room presets, move or pick up a group of furni, replace items with a piece or pattern. Commands: :ez, :easybuilder, :ezbuilder, :abort.
-- buildkit · BuildKit: exact values for each furni and a quick bar with the ones you use most. No chat commands.
-- robosort · Robosort: sorts wired stacks (needs wired rights). Commands: :robosort, :sort [all], :up N, :down N, :left, :right, :undo, :abort.
-- furni-price · Furni price: shows what a clicked furni costs in the marketplace, shop and as NFT. No chat commands.
-- market-watch · Marketplace alert: what a furni is worth and alerts when it is sold at a price you want. Commands: :market-alert, :alerta-feira, :alerta-mercadillo.
-- trade-calculator · Trade calculator: what each side of a trade is worth in credits. Commands: :trade-value, :calculadora.
-- trax-machine · Trax Machine: editor of Trax songs. Command: :trax.
-- macros · Macros and clicks: records clicks and plays them with a key. Commands: :macros, :record, :macro <name>, :stopmacro.
-- energy-saver · Energy saver: caps FPS while in use and away. Commands: :eco, :ecomax.
-- hplus · HPlus: settings and customisations (looks, filters, hotkeys, guards, room view, appearance, orders, quests, numbers). Commands: :hplus, :looks.
-- message-logger · Message Logger: keeps chat and searches it by day. Command: :logger.
-- word-alert · Word alert: alerts when chosen words are said. Commands: :alert-words, :alerta.
-- easy-interaction · Easy Interaction: click commands and links in chat to send or open them. No chat commands.
-- friend-folders · Friend folders: groups friends of the bottom bar in folders. Commands: :folders, :carpetas.
+When the player asks for something a discovered plugin does, put a top-level "command" object in the answer JSON:
+- to run a command: {"plugin": "<id>", "run": ":<exact command with its arguments>"}
+- to open a window: {"plugin": "<id>", "window": "<exact window title>"}
 
-When the player asks for something one of these plugins does, put a top-level "command" object in the answer JSON:
-{"command": {"plugin": "<id>", "run": ":<exact command with its arguments>"}}
-Only for a plugin id from this list, and only when the request is to run that plugin (not when designing a room). Prefer the exact command that does the action the player asked for when one exists (for example :sort all to sort all stacks, not :robosort which only opens the window). Explain briefly in "reply" that the player can press Copy command and paste it in chat. Never say you ran the plugin yourself.
+Use only plugin ids, commands and windows from "Plugins available now". Prefer the command that does the action the player asked for; for example use the building command of the plugin that builds when the player asks to build. Explain briefly in "reply" that the app will run it or open it with the button. Never write chat messages and never claim that you ran the plugin yourself. If the player asks for something no discovered plugin does, say so briefly instead of inventing a plugin.
+
+Agent does not build, place or move anything itself. It designs the proposal and, when the player asks to build it, hands it to the discovered plugin that builds. The list that reaches the prompt is discovered for this request; it is kept only in the running client, never written in the code of Agent.

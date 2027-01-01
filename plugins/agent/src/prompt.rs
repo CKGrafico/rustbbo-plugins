@@ -131,6 +131,21 @@ pub fn user_content(words: &str, snapshot: &Snapshot) -> String {
     if snapshot.left_out > 0 {
         text.push_str(&format!("\n{} more kinds or pieces were left out of this list.\n", snapshot.left_out));
     }
+    text.push_str("\nPlugins available now (discovered in the client; other installed plugins may add more later):\n");
+    if snapshot.plugins.is_empty() {
+        text.push_str("- none\n");
+    } else {
+        for plugin in &snapshot.plugins {
+            let category = if plugin.category.is_empty() { "no category" } else { plugin.category.as_str() };
+            text.push_str(&format!("- {} | {} | {} | {}\n", plugin.id, plugin.name, category, plugin.description));
+            for command in &plugin.commands {
+                text.push_str(&format!("  command :{} | {} | {}\n", command.name, command.help, command.usage));
+            }
+            if !plugin.windows.is_empty() {
+                text.push_str(&format!("  windows: {}\n", plugin.windows.join(", ")));
+            }
+        }
+    }
     text
 }
 

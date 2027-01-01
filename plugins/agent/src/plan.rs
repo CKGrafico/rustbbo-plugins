@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use plugins::api::PluginInfo;
 use serde::{Deserialize, Serialize};
 
 use crate::wired::{self, Wired};
@@ -20,11 +21,26 @@ pub struct Piece {
     pub state: i32,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SuggestionAction {
+    Run { command: String, words: String, line: String },
+    Open { window: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Suggestion {
     pub plugin: String,
     pub name: String,
-    pub run: String,
+    pub action: SuggestionAction,
+}
+
+impl Suggestion {
+    pub fn label(&self) -> String {
+        match &self.action {
+            SuggestionAction::Run { line, .. } => format!("{} · {line}", self.name),
+            SuggestionAction::Open { window } => format!("{} · {window}", self.name),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -52,7 +68,8 @@ struct Answer {
 #[serde(default)]
 struct CommandInput {
     plugin: String,
-    run: String,
+    run: Option<String>,
+    window: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -90,16 +107,34 @@ pub fn lookup_of(text: &str) -> Option<String> {
     (!item.is_empty()).then_some(item)
 }
 
-fn parse_command(input: Option<CommandInput>) -> Option<Suggestion> {
+fn parse_command(input: Option<CommandInput>, plugins: &[PluginInfo]) -> Option<Suggestion> {
     let input = input?;
-    let plugin = input.plugin.trim().to_lowercase();
-    let name = crate::catalog::name_of(&plugin)?;
-    let run = input.run.trim().to_owned();
-    let fits = run.starts_with(':')
-        && run.chars().count() <= 80
-        && !run.chars().any(|letter| letter.is_control())
-        && run.split_whitespace().next().is_some_and(|word| word.len() > 1);
-    fits.then_some(Suggestion { plugin, name: name.to_owned(), run })
+    let id = input.plugin.trim().to_lowercase();
+    let plugin = plugins.iter().find(|plugin| plugin.id.eq_ignore_ascii_case(&id))?;
+    let name = plugin.name.clone();
+    if let Some(window) = input.window.as_deref().map(str::trim).filter(|window| !window.is_empty()) {
+        if input.run.as_deref().is_some_and(|run| !run.trim().is_empty()) || !plugin.windows.iter().any(|known| known == window) {
+            return None;
+        }
+        return Some(Suggestion { plugin: plugin.id.clone(), name, action: SuggestionAction::Open { window: window.to_owned() } });
+    }
+    let run = input.run?.trim().to_owned();
+    let fits = run.starts_with(':') && run.chars().count() <= 80 && !run.chars().any(|letter| letter.is_control());
+    if !fits {
+        return None;
+    }
+    let line = run.trim_start_matches(':');
+    let (command, words) = line.split_once(' ').unwrap_or((line, ""));
+    let command = command.trim();
+    if command.is_empty() {
+        return None;
+    }
+    let known = plugin.commands.iter().find(|known| known.name.eq_ignore_ascii_case(command))?;
+    Some(Suggestion {
+        plugin: plugin.id.clone(),
+        name,
+        action: SuggestionAction::Run { command: known.name.clone(), words: words.trim().to_owned(), line: run },
+    })
 }
 
 fn parse_floor(input: Option<FloorInput>) -> Option<FloorProposal> {
@@ -179,12 +214,12 @@ fn parse_save(input: Option<String>) -> Option<String> {
     valid.then_some(name)
 }
 
-pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32>) -> Parsed {
+pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32>, plugins: &[PluginInfo]) -> Parsed {
     let Some(answer) = json_part(text).and_then(|part| serde_json::from_str::<Answer>(part).ok()) else {
         return Parsed { reply: text.trim().to_owned(), ..Default::default() };
     };
     let reply = answer.reply.trim().to_owned();
-    let command = parse_command(answer.command);
+    let command = parse_command(answer.command, plugins);
     let floor = parse_floor(answer.floor);
     let save = parse_save(answer.save);
     let shop = parse_shop(answer.shop);
@@ -314,9 +349,32 @@ pub fn preset_json(pieces: &[Piece], wired: &Wired) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use plugins::api::PluginCommand;
 
     fn allowed() -> BTreeMap<String, i32> {
         BTreeMap::from([("sofa_blue".to_owned(), 2), ("plant".to_owned(), 1)])
+    }
+
+    fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32>) -> Parsed {
+        super::parse(text, width, length, allowed, &[])
+    }
+
+    fn plugins() -> Vec<PluginInfo> {
+        vec![
+            PluginInfo {
+                id: "robosort".to_owned(),
+                name: "Robosort".to_owned(),
+                commands: vec![PluginCommand { name: "sort".to_owned(), help: "Sorts".to_owned(), usage: ":sort <words>".to_owned() }],
+                windows: vec!["Robosort".to_owned()],
+                ..PluginInfo::default()
+            },
+            PluginInfo {
+                id: "presets".to_owned(),
+                name: "Presets".to_owned(),
+                windows: vec!["Presets".to_owned()],
+                ..PluginInfo::default()
+            },
+        ]
     }
 
     #[test]
@@ -431,24 +489,51 @@ mod tests {
     }
 
     #[test]
-    fn a_suggested_command_is_checked_against_the_plugin_list() {
-        let parsed = parse(
+    fn a_suggested_command_is_checked_against_the_discovered_plugins() {
+        let plugins = plugins();
+        let parsed = super::parse(
             r#"{"reply":"Use Robosort","command":{"plugin":"robosort","run":":sort all"}}"#,
             6,
             6,
             &allowed(),
+            &plugins,
         );
         assert!(parsed.pieces.is_none());
         assert_eq!(
             parsed.command,
-            Some(Suggestion { plugin: "robosort".to_owned(), name: "Robosort".to_owned(), run: ":sort all".to_owned() })
+            Some(Suggestion {
+                plugin: "robosort".to_owned(),
+                name: "Robosort".to_owned(),
+                action: SuggestionAction::Run { command: "sort".to_owned(), words: "all".to_owned(), line: ":sort all".to_owned() },
+            })
         );
-        let unknown = parse(r#"{"reply":"x","command":{"plugin":"nope","run":":sort"}}"#, 6, 6, &allowed());
+        let opened = super::parse(r#"{"reply":"Open Presets","command":{"plugin":"presets","window":"Presets"}}"#, 6, 6, &allowed(), &plugins);
+        assert_eq!(
+            opened.command,
+            Some(Suggestion {
+                plugin: "presets".to_owned(),
+                name: "Presets".to_owned(),
+                action: SuggestionAction::Open { window: "Presets".to_owned() },
+            })
+        );
+        let unknown = super::parse(r#"{"reply":"x","command":{"plugin":"nope","run":":sort"}}"#, 6, 6, &allowed(), &plugins);
         assert!(unknown.command.is_none());
-        let plain = parse(r#"{"reply":"x","command":{"plugin":"presets","run":"sort"}}"#, 6, 6, &allowed());
+        let no_command = super::parse(r#"{"reply":"x","command":{"plugin":"presets","run":":sort"}}"#, 6, 6, &allowed(), &plugins);
+        assert!(no_command.command.is_none());
+        let plain = super::parse(r#"{"reply":"x","command":{"plugin":"presets","run":"sort"}}"#, 6, 6, &allowed(), &plugins);
         assert!(plain.command.is_none());
-        let broken = parse(r#"{"reply":"x","command":{"plugin":"presets","run":":sort\nall"}}"#, 6, 6, &allowed());
+        let broken = super::parse(r#"{"reply":"x","command":{"plugin":"presets","run":":sort\nall"}}"#, 6, 6, &allowed(), &plugins);
         assert!(broken.command.is_none());
+        let no_window = super::parse(r#"{"reply":"x","command":{"plugin":"presets","window":"Other"}}"#, 6, 6, &allowed(), &plugins);
+        assert!(no_window.command.is_none());
+        let both = super::parse(
+            r#"{"reply":"x","command":{"plugin":"presets","run":":sort","window":"Presets"}}"#,
+            6,
+            6,
+            &allowed(),
+            &plugins,
+        );
+        assert!(both.command.is_none());
     }
 
     #[test]

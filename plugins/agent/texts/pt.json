@@ -59,8 +59,6 @@
   "words": "palavras",
   "You": "Você",
   "Suggested plugin": "Plugin sugerido",
-  "Copy command": "Copiar comando",
-  "Copied": "Copiado",
   "Floor plan": "Planta do piso",
   "Open floor editor": "Abrir editor do piso",
   "Preview floor": "Pré-visualizar piso",
@@ -115,5 +113,9 @@
   "llama.cpp (local)": "llama.cpp (local)",
   "Claude Code bridge (local)": "Ponte Claude Code (local)",
   "Agent settings": "Ajustes do Agent",
-  "Furniture descriptions and states come from the furniture index by cebolla1.": "As descrições e estados dos móveis vêm do índice de móveis de cebolla1."
+  "Furniture descriptions and states come from the furniture index by cebolla1.": "As descrições e estados dos móveis vêm do índice de móveis de cebolla1.",
+  "Run": "Executar",
+  "Open window": "Abrir janela",
+  "Done": "Feito",
+  "The plugin could not run it": "O plugin não conseguiu executá-lo"
 }

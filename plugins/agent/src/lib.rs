@@ -1,6 +1,5 @@
 mod chat;
 mod plan;
-mod catalog;
 mod furni_db;
 mod prompt;
 mod room;
@@ -264,7 +263,9 @@ struct Agent {
     #[skip]
     suggestion: Option<Suggestion>,
     #[skip]
-    command_copied: bool,
+    plugins: Vec<PluginInfo>,
+    #[skip]
+    command_done: bool,
     #[skip]
     floor: Option<FloorProposal>,
     #[skip]
@@ -365,7 +366,8 @@ impl Agent {
         self.pieces.clear();
         self.wired = Wired::default();
         self.suggestion = None;
-        self.command_copied = false;
+        self.plugins.clear();
+        self.command_done = false;
         self.floor = None;
         self.floor_previewed = false;
         self.saved.clear();
@@ -445,7 +447,7 @@ impl Agent {
         self.market_tick = self.market_tick.wrapping_add(1);
         self.market = None;
         self.suggestion = None;
-        self.command_copied = false;
+        self.command_done = false;
         self.saved.clear();
         self.shop = None;
         self.value_report = None;
@@ -455,6 +457,7 @@ impl Agent {
         self.length = snapshot.length;
         self.door = snapshot.door;
         self.allowed = snapshot.allowed.clone();
+        self.plugins = snapshot.plugins.clone();
         let content = user_content(words, &snapshot);
         self.asked = words.to_owned();
         self.sent = content.clone();
@@ -616,7 +619,7 @@ impl Agent {
             return;
         }
         let allowed = std::mem::take(&mut self.allowed);
-        let parsed = plan::parse(&content, self.width, self.length, &allowed);
+        let parsed = plan::parse(&content, self.width, self.length, &allowed, &self.plugins);
         if parsed.reply.is_empty()
             && parsed.pieces.as_ref().is_none_or(|pieces| pieces.is_empty())
             && parsed.wired.as_ref().is_none_or(|wired| wired.is_empty())
@@ -639,7 +642,7 @@ impl Agent {
             .is_some_and(|pieces| self.door.is_some_and(|(x, y)| pieces.iter().any(|piece| piece.x == x && piece.y == y)));
         self.answer = parsed.reply.clone();
         self.suggestion = parsed.command;
-        self.command_copied = false;
+        self.command_done = false;
         self.shop = parsed.shop.clone();
         if let Some(floor) = parsed.floor {
             self.floor = Some(floor);

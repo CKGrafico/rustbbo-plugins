@@ -264,26 +264,66 @@ fn wired_plans_are_exported_and_kept_between_edits() {
 }
 
 #[test]
-fn a_suggested_plugin_command_can_be_copied_from_the_chat() {
+fn a_discovered_plugin_command_is_run_from_the_chat() {
     let mut client = room_with_furniture();
+    client.has_plugin(PluginInfo {
+        id: "robosort".to_owned(),
+        name: "Robosort".to_owned(),
+        description: "Sorts wired stacks".to_owned(),
+        category: "building".to_owned(),
+        commands: vec![PluginCommand { name: "sort".to_owned(), help: "Sorts everything".to_owned(), usage: ":sort <words>".to_owned() }],
+        windows: vec!["Robosort".to_owned()],
+        ..PluginInfo::default()
+    });
     let mut window = client.open(Agent::PANEL);
     window.write("Describe the room you want", "Sort my wired stacks");
+    window.click("Send");
+    let sent = client.plugin().sent.clone();
+    assert!(sent.contains("robosort | Robosort | building | Sorts wired stacks"));
+    assert!(sent.contains("command :sort | Sorts everything | :sort <words>"));
+    client.page_replies_json(
+        ENDPOINT,
+        200,
+        &content_response(json!({
+            "reply": "Robosort does that: press Run.",
+            "command": {"plugin": "robosort", "run": ":sort all"}
+        })),
+    );
+    assert!(client.plugin().suggestion.as_ref().is_some_and(|suggestion| suggestion.label() == "Robosort · :sort all"));
+    let mut window = client.open(Agent::PANEL);
+    assert!(window.shows("Robosort · :sort all"));
+    window.click("Run");
+    assert!(client.did(|| Plugins.invoke("robosort", "sort", "all")));
+    assert!(client.plugin().command_done);
+    assert!(client.open(Agent::PANEL).shows("Done"));
+}
+
+#[test]
+fn a_discovered_plugin_window_is_opened_from_the_chat() {
+    let mut client = room_with_furniture();
+    client.has_plugin(PluginInfo {
+        id: "buildkit".to_owned(),
+        name: "BuildKit".to_owned(),
+        description: "Exact values of each furni".to_owned(),
+        windows: vec!["BuildKit".to_owned()],
+        ..PluginInfo::default()
+    });
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "Open BuildKit");
     window.click("Send");
     client.page_replies_json(
         ENDPOINT,
         200,
         &content_response(json!({
-            "reply": "Robosort does that: press Copy command and paste :sort all in chat.",
-            "command": {"plugin": "robosort", "run": ":sort all"}
+            "reply": "Opening BuildKit.",
+            "command": {"plugin": "buildkit", "window": "BuildKit"}
         })),
     );
-    assert_eq!(client.plugin().suggestion.as_ref().map(|s| s.run.as_str()), Some(":sort all"));
+    assert!(client.plugin().suggestion.as_ref().is_some_and(|suggestion| suggestion.label() == "BuildKit · BuildKit"));
     let mut window = client.open(Agent::PANEL);
-    assert!(window.shows("Robosort · :sort all"));
-    window.click("Copy command");
-    assert!(client.did(|| Clipboard.write(":sort all")));
-    assert!(client.plugin().command_copied);
-    assert!(client.open(Agent::PANEL).shows("Copied"));
+    window.click("Open window");
+    assert!(client.did(|| Plugins.open("buildkit", "BuildKit")));
+    assert!(client.plugin().command_done);
 }
 
 #[test]
@@ -445,7 +485,7 @@ fn every_wired_recipe_is_valid() {
             let code = piece["code"].as_str().expect("a code").to_owned();
             *allowed.entry(code).or_default() += 1;
         }
-        let parsed = plan::parse(json, 32, 32, &allowed);
+        let parsed = plan::parse(json, 32, 32, &allowed, &[]);
         assert_eq!(parsed.dropped, 0, "recipe drops pieces: {json}");
         assert_eq!(parsed.wired_dropped, 0, "recipe drops wired boxes: {json}");
         checked += 1;

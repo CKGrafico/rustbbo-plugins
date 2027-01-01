@@ -4,6 +4,7 @@ use plugins::prelude::*;
 
 use crate::wired;
 
+const SELF_ID: &str = "agent";
 const MOST_ROOM: usize = 160;
 const MOST_STOCK: usize = 160;
 const MOST_LENT: usize = 280;
@@ -42,6 +43,7 @@ pub struct Snapshot {
     pub stock: Vec<Stock>,
     pub lent: Vec<Stock>,
     pub wired: Vec<Stock>,
+    pub plugins: Vec<PluginInfo>,
     pub pointed: Option<(String, String, i32, i32)>,
     pub floor: Vec<Vec<Option<u8>>>,
     pub allowed: BTreeMap<String, i32>,
@@ -191,6 +193,7 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
         stock,
         lent,
         wired: wired.into_values().collect(),
+        plugins: Plugins.installed().into_iter().filter(|plugin| plugin.id != SELF_ID).collect(),
         pointed,
         floor,
         allowed,

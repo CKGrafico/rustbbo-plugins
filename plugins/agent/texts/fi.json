@@ -59,8 +59,6 @@
   "words": "sanat",
   "You": "Sinä",
   "Suggested plugin": "Ehdotettu lisäosa",
-  "Copy command": "Kopioi komento",
-  "Copied": "Kopioitu",
   "Floor plan": "Lattiasuunnitelma",
   "Open floor editor": "Avaa lattiaeditori",
   "Preview floor": "Esikatsele lattiaa",
@@ -115,5 +113,9 @@
   "llama.cpp (local)": "llama.cpp (paikallinen)",
   "Claude Code bridge (local)": "Claude Code -silta (paikallinen)",
   "Agent settings": "Agentin asetukset",
-  "Furniture descriptions and states come from the furniture index by cebolla1.": "Huonekalujen kuvaukset ja tilat tulevat cebolla1:n huonekaluhakemistosta."
+  "Furniture descriptions and states come from the furniture index by cebolla1.": "Huonekalujen kuvaukset ja tilat tulevat cebolla1:n huonekaluhakemistosta.",
+  "Run": "Suorita",
+  "Open window": "Avaa ikkuna",
+  "Done": "Valmis",
+  "The plugin could not run it": "Lisäosa ei voinut suorittaa sitä"
 }

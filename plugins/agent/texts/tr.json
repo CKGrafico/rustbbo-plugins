@@ -59,8 +59,6 @@
   "words": "kelimeler",
   "You": "Sen",
   "Suggested plugin": "Önerilen eklenti",
-  "Copy command": "Komutu kopyala",
-  "Copied": "Kopyalandı",
   "Floor plan": "Zemin planı",
   "Open floor editor": "Zemin düzenleyicisini aç",
   "Preview floor": "Zemini önizle",
@@ -115,5 +113,9 @@
   "llama.cpp (local)": "llama.cpp (yerel)",
   "Claude Code bridge (local)": "Claude Code köprüsü (yerel)",
   "Agent settings": "Agent ayarları",
-  "Furniture descriptions and states come from the furniture index by cebolla1.": "Mobilya açıklamaları ve durumları cebolla1'in mobilya dizininden gelir."
+  "Furniture descriptions and states come from the furniture index by cebolla1.": "Mobilya açıklamaları ve durumları cebolla1'in mobilya dizininden gelir.",
+  "Run": "Çalıştır",
+  "Open window": "Pencereyi aç",
+  "Done": "Tamam",
+  "The plugin could not run it": "Eklenti bunu çalıştıramadı"
 }
