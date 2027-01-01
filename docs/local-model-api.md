@@ -1,6 +1,6 @@
 # Proposal: local model endpoints and command-line models (Rustbbo)
 
-Status: proposed, not implemented in the client yet. Needed for Agent to talk to a model running on the player's computer (Ollama, LM Studio, llama.cpp...) or to an installed command-line model such as `claude -p`.
+Status: proposed, pull request in rustbbo#58 (https://github.com/michyaraque/rustbbo/pull/58), not merged yet. Needed for Agent to talk to a model running on the player's computer (Ollama, LM Studio, llama.cpp...) or to an installed command-line model such as `claude -p`.
 
 ## Problem
 
@@ -67,6 +67,19 @@ programs = ["claude"]
 ```
 
 It needs its own design (stdin/stdout only, no shell, no inherited environment, timeout, cancel, one run at a time, the player approves the exact program and sees it in red before installing). It is **not** required for this feature: route A covers `claude -p` with no new client permission beyond Part 1. Recommend Part 1 now and leave B as a separate decision.
+
+## Providers Agent will offer in its settings
+
+A **Source** setting with one place for the model, the endpoint and the key:
+
+- **OpenCode Go** and **OpenCode Pay as you go** — the current source, with an API key (`opencode.ai`).
+- **Anthropic (Claude)** — API key and model (`api.anthropic.com`).
+- **OpenAI** — API key and model (`api.openai.com`).
+- **OpenRouter**, **Groq**, **Mistral**, **DeepSeek**, **Google Gemini** — API key and model, each on its declared host.
+- **Local endpoint** — loopback origin, such as Ollama (`http://localhost:11434`), LM Studio (`http://localhost:1234`), llama.cpp (`http://localhost:8080`) or the Claude Code bridge (`http://127.0.0.1:3456`); optional key, model listed from `/models` or typed.
+- **Claude Code via `claude -p`** — through `tools/local_bridge.mjs` on loopback: the player starts the bridge, chooses Local and picks the `claude-code` model.
+
+Every remote host goes in `hosts` of the `web` permission of Agent's `Cargo.toml`, so the player reads the exact list before installing; every local origin goes in `local`, also before installing. A player who only uses OpenCode still sees the declared list of all providers, which is the price of the plugin format: a plugin can only reach what it declared. If a provider must not be in the list of a player, it can be left out of Agent's next version.
 
 ## What Agent changes when Part 1 lands
 
