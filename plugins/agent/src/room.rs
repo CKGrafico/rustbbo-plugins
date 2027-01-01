@@ -6,8 +6,10 @@ use crate::wired;
 
 const MOST_ROOM: usize = 160;
 const MOST_STOCK: usize = 160;
-const MOST_LENT: usize = 200;
-const LENT_SEARCHES: [&str; 13] = ["", "a", "e", "i", "o", "u", "s", "r", "n", "m", "c", "t", "l"];
+const MOST_LENT: usize = 280;
+const LENT_SEARCHES: [&str; 27] = [
+    "", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+];
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RoomPiece {
