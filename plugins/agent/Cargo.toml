@@ -38,7 +38,7 @@ Describe the room you want and Agent asks an AI model to design it with the furn
 - You see the proposed pieces as blueprints in the room, only for you
 - Copy the result as a G-Presets JSON and paste it in Ezbuilder with From clipboard, or leave it in presets.data for Presets
 - Agent never moves, uses or places anything: it only designs
-- The API key is kept in a file of the plugin on this computer, apart from its settings, and only goes to OpenCode
+- The API key is kept in a file of the plugin on this computer, apart from its settings, and only goes to the model provider you choose
 - It does not need a stacking tile either: Ezbuilder or Presets builds the preset, with its rules and rights
 
 Commands: :agent."""
@@ -48,7 +48,7 @@ Describe la sala que quieres y Agent le pide a un modelo de IA que la diseñe co
 - Ves las piezas propuestas como planos en la sala, solo para ti
 - Copia el resultado como JSON de G-Presets y pégalo en Ezbuilder con From clipboard, o déjalo en presets.data para Presets
 - Agent nunca mueve, usa ni coloca nada: solo diseña
-- La clave de la API se guarda en un archivo del plugin en este ordenador, aparte de sus ajustes, y solo va a OpenCode
+- La clave de la API se guarda en un archivo del plugin en este ordenador, aparte de sus ajustes, y solo va al proveedor de modelo que elijas
 - Tampoco necesita baldosa mágica: el preset lo construye Ezbuilder o Presets, con sus reglas y permisos
 
 Comandos: :agent."""
@@ -58,7 +58,7 @@ Descreva o quarto que você quer e a Agent pede a um modelo de IA que o desenhe 
 - Você vê as peças propostas como plantas no quarto, só para você
 - Copie o resultado como JSON de G-Presets e cole-o no Ezbuilder com From clipboard, ou deixe-o em presets.data para o Presets
 - A Agent nunca move, usa nem coloca nada: só desenha
-- A chave da API fica num arquivo do plugin neste computador, separada das suas configurações, e só vai para o OpenCode
+- A chave da API fica num arquivo do plugin neste computador, separada das suas configurações, e só vai para o provedor de modelo que você escolher
 - Também não precisa de lajota mágica: o preset é construído pelo Ezbuilder ou pelo Presets, com as suas regras e permissões
 
 Comandos: :agent."""
@@ -68,7 +68,7 @@ Beschreibe den Raum, den du willst, und Agent bittet ein KI-Modell, ihn mit den 
 - Du siehst die vorgeschlagenen Stücke als Blaupausen im Raum, nur für dich
 - Kopiere das Ergebnis als G-Presets-JSON und füge es in Ezbuilder mit From clipboard ein, oder lege es für Presets in presets.data ab
 - Agent bewegt, benutzt oder platziert nie etwas: es gestaltet nur
-- Der API-Schlüssel wird in einer Datei des Plugins auf diesem Computer gespeichert, getrennt von den Einstellungen, und geht nur an OpenCode
+- Der API-Schlüssel wird in einer Datei des Plugins auf diesem Computer gespeichert, getrennt von den Einstellungen, und geht nur an den Modellanbieter deiner Wahl
 - Es braucht auch keine Stapelfliese: Ezbuilder oder Presets baut das Preset, mit seinen Regeln und Rechten
 
 Befehle: :agent."""
@@ -78,7 +78,7 @@ Décris l'appart que tu veux et Agent demande à un modèle d'IA de le concevoir
 - Tu vois les pièces proposées comme des plans dans l'appart, rien que pour toi
 - Copie le résultat en JSON G-Presets et colle-le dans Ezbuilder avec From clipboard, ou laisse-le dans presets.data pour Presets
 - Agent ne déplace, n'utilise et ne place jamais rien : il conçoit seulement
-- La clé API est gardée dans un fichier du plugin sur cet ordinateur, à part de ses réglages, et ne va qu'à OpenCode
+- La clé API est gardée dans un fichier du plugin sur cet ordinateur, à part de ses réglages, et ne va qu'au fournisseur de modèle que tu choisis
 - Il n'a pas besoin non plus de dalle magique : Ezbuilder ou Presets construit le preset, avec ses règles et ses droits
 
 Commandes : :agent."""
@@ -88,7 +88,7 @@ Descrivi la stanza che vuoi e Agent chiede a un modello di IA di progettarla con
 - Vedi i pezzi proposti come progetti nella stanza, solo per te
 - Copia il risultato come JSON di G-Presets e incollalo in Ezbuilder con From clipboard, oppure lascialo in presets.data per Presets
 - Agent non sposta, usa né posiziona mai nulla: progetta soltanto
-- La chiave API è tenuta in un file del plugin su questo computer, separata dalle sue impostazioni, e va solo a OpenCode
+- La chiave API è tenuta in un file del plugin su questo computer, separata dalle sue impostazioni, e va solo al fornitore di modello che scegli
 - Non serve neppure una piastrella magica: il preset lo costruisce Ezbuilder o Presets, con le sue regole e i suoi diritti
 
 Comandi: :agent."""
@@ -98,7 +98,7 @@ Beschrijf de kamer die je wilt en Agent vraagt een AI-model om deze te ontwerpen
 - Je ziet de voorgestelde stukken als blauwdrukken in de kamer, alleen voor jou
 - Kopieer het resultaat als G-Presets-JSON en plak het in Ezbuilder met From clipboard, of laat het in presets.data staan voor Presets
 - Agent verplaatst, gebruikt of plaatst nooit iets: het ontwerpt alleen
-- De API-sleutel wordt bewaard in een bestand van de plugin op deze computer, los van de instellingen, en gaat alleen naar OpenCode
+- De API-sleutel wordt bewaard in een bestand van de plugin op deze computer, los van de instellingen, en gaat alleen naar de modelaanbieder van je keuze
 - Het heeft ook geen stapeltegels nodig: Ezbuilder of Presets bouwt het preset, met zijn regels en rechten
 
 Opdrachten: :agent."""
@@ -108,7 +108,7 @@ Kuvaile huone, jonka haluat, ja Agent pyytää tekoälymallia suunnittelemaan se
 - Näet ehdotetut palat suunnitelmina huoneessa, vain itsellesi
 - Kopioi tulos G-Presets-JSONina ja liitä se Ezbuilderiin kohdasta From clipboard, tai jätä se tiedostoon presets.data Presetsille
 - Agent ei koskaan siirrä, käytä eikä aseta mitään: se vain suunnittelee
-- API-avain säilytetään tämän lisäosan tiedostossa tällä tietokoneella, erillään asetuksista, ja se menee vain OpenCodelle
+- API-avain säilytetään tämän lisäosan tiedostossa tällä tietokoneella, erillään asetuksista, ja se menee vain valitsemallesi mallipalveluntarjoajalle
 - Se ei myöskään tarvitse pinottavaa laattaa: Ezbuilder tai Presets rakentaa esiasetuksen omilla säännöillään ja oikeuksillaan
 
 Komennot: :agent."""
@@ -118,7 +118,7 @@ tr = """
 - Önerilen parçaları odada plan olarak görürsün, yalnızca sen
 - Sonucu G-Presets JSON olarak kopyala ve Ezbuilder'da From clipboard ile yapıştır ya da Presets için presets.data içinde bırak
 - Agent hiçbir şeyi taşımaz, kullanmaz veya yerleştirmez: yalnızca tasarlar
-- API anahtarı bu bilgisayarda eklentinin bir dosyasında, ayarlarından ayrı saklanır ve yalnızca OpenCode'a gider
+- API anahtarı bu bilgisayarda eklentinin bir dosyasında, ayarlarından ayrı saklanır ve yalnızca seçtiğin model sağlayıcısına gider
 - Üst üste koyma döşemesine de ihtiyaç duymaz: ön ayarı Ezbuilder veya Presets kendi kuralları ve haklarıyla inşa eder
 
 Komutlar: :agent."""
@@ -131,18 +131,19 @@ floor = { en = "To change the floor of your rooms after you confirm it in the ch
 shop = { en = "To answer your questions about marketplace prices and how many furni are for sale", es = "Para responder tus preguntas sobre precios del mercadillo y cuántos furnis hay en venta", pt = "Para responder às suas perguntas sobre preços do mercado e quantos móveis estão à venda", de = "Um deine Fragen zu Marktplatzpreisen und wie viele Möbel zum Verkauf stehen zu beantworten", fr = "Pour répondre à tes questions sur les prix du marché et combien de meubles sont en vente", it = "Per rispondere alle tue domande sui prezzi del mercatino e su quanti mobili sono in vendita", nl = "Om je vragen te beantwoorden over marktplaatsprijzen en hoeveel meubels er te koop staan", fi = "Vastatakseen kysymyksiisi markkinapaikan hinnoista ja siitä, kuinka monta kalustetta on myynnissä", tr = "Pazar yeri fiyatları ve kaç mobilyanın satışta olduğuyla ilgili sorularını yanıtlamak için" }
 
 [package.metadata.plugin.permissions.web]
-hosts = ["opencode.ai"]
+hosts = ["opencode.ai", "api.anthropic.com", "api.openai.com", "openrouter.ai", "api.groq.com", "api.mistral.ai", "api.deepseek.com", "generativelanguage.googleapis.com"]
+local = ["http://127.0.0.1:11434", "http://127.0.0.1:1234", "http://127.0.0.1:8080", "http://127.0.0.1:3456"]
 methods = ["GET", "POST"]
-headers = ["Authorization", "x-opencode-session"]
-en = "To ask OpenCode for room designs"
-es = "Para pedirle a OpenCode diseños de salas"
-pt = "Para pedir ao OpenCode desenhos de quartos"
-de = "Um OpenCode nach Raumgestaltungen zu fragen"
-fr = "Pour demander des conceptions d'appart à OpenCode"
-it = "Per chiedere progetti di stanze a OpenCode"
-nl = "Om OpenCode om kamerontwerpen te vragen"
-fi = "Pyytääkseen OpenCodelta huonesuunnitelmia"
-tr = "OpenCode'dan oda tasarımları istemek için"
+headers = ["Authorization", "x-opencode-session", "x-api-key", "anthropic-version"]
+en = "To ask the AI model you choose for room designs"
+es = "Para pedirle al modelo de IA que elijas diseños de salas"
+pt = "Para pedir ao modelo de IA que você escolher desenhos de quartos"
+de = "Um das KI-Modell deiner Wahl nach Raumgestaltungen zu fragen"
+fr = "Pour demander au modèle d'IA de ton choix des conceptions d'appart"
+it = "Per chiedere al modello di IA che scegli progetti di stanze"
+nl = "Om het AI-model van je keuze om kamerontwerpen te vragen"
+fi = "Pyytääksesi valitsemaltasi tekoälymallilta huonesuunnitelmia"
+tr = "Seçtiğin yapay zekâ modelinden oda tasarımları istemek için"
 does = { en = "Sends your messages, room size, furniture codes, tiles and rotations, the pointed furni and floor grid; optionally inventory and market prices. Never your name, chat, messages or tickets.", es = "Envía tus mensajes, tamaño de la sala, códigos, casillas y giros de muebles, el mueble señalado y la cuadrícula del suelo; opcionalmente inventario y precios. Nunca tu nombre, chat, mensajes ni tickets.", pt = "Envia suas mensagens, tamanho do quarto, códigos, casas e giros de móveis, o móvel apontado e a grelha do piso; opcionalmente inventário e preços. Nunca seu nome, chat, mensagens ou tickets.", de = "Sendet deine Nachrichten, Raumgröße, Möbelcodes, Felder und Drehungen, das gezeigte Möbel und das Bodenraster; optional Inventar und Marktpreise. Nie deinen Namen, Chat, Nachrichten oder Tickets.", fr = "Envoie tes messages, la taille de l'appart, les codes, cases et rotations des meubles, le meuble pointé et la grille du sol ; en option l'inventaire et les prix. Jamais ton nom, le chat, des messages ni des tickets.", it = "Invia i tuoi messaggi, dimensione della stanza, codici, caselle e rotazioni dei mobili, il mobile indicato e la griglia del pavimento; opzionalmente inventario e prezzi. Mai nome, chat, messaggi o ticket.", nl = "Stuurt je berichten, kamergrootte, meubelcodes, tegels en rotaties, het aangewezen meubel en het vloerraster; optioneel inventaris en marktprijzen. Nooit je naam, chat, berichten of tickets.", fi = "Lähettää viestisi, huoneen koon, kalusteiden koodit, ruudut ja kierrot, osoitetun kalusteen ja lattiagridin; valinnaisesti varaston ja markkinahinnat. Ei koskaan nimeäsi, chattia, viestejä tai lippuja.", tr = "Mesajlarını, oda boyutunu, mobilya kodlarını, karelerini ve dönüşlerini, işaretlenen mobilyayı ve zemin ızgarasını; isteğe bağlı envanter ve pazar fiyatlarını gönderir. Adını, sohbeti, mesajları veya biletleri asla göndermez." }
 
 [package.metadata.plugin.news]

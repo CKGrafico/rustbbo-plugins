@@ -1,19 +1,281 @@
 use plugins::prelude::*;
 
 use crate::plan::FloorProposal;
-use crate::{Agent, CARD_BORDER, CARD_BG, KEY_FILE, MarketCard, USER_BG};
+use crate::{Agent, BotColor, BotShape, CARD_BORDER, CARD_BG, MarketCard, USER_BG};
+
+const SIDEBAR_WIDTH: u32 = 156;
+const MAIN_WIDTH: u32 = 500;
+const CHAT_HEIGHT: u32 = 300;
+const SIDEBAR_LIST_HEIGHT: u32 = 325;
 
 impl Agent {
     pub(crate) fn draw_panel(&mut self, ui: &mut Ui) {
         ui.accent(Color::of(0x0f7794));
-        self.draw_top(ui);
-        ui.separator();
-        if self.api_key.trim().is_empty() {
+        if self.source.needs_key() && self.api_key.trim().is_empty() {
+            self.draw_top(ui);
+            ui.separator();
             self.draw_onboarding(ui);
             return;
         }
-        self.draw_settings(ui);
-        self.draw_room_state(ui);
+        ui.row(|ui| {
+            self.draw_sidebar(ui);
+            self.draw_main(ui);
+        });
+    }
+
+    fn draw_sidebar(&mut self, ui: &mut Ui) {
+        let mut chosen: Option<i64> = None;
+        let mut new_chat = false;
+        let mut delete_chat = false;
+        let mut settings = false;
+        ui.boxed(|ui| {
+            ui.text("Chats").bold();
+            if ui.button("New chat").clicked() {
+                new_chat = true;
+            }
+            let chats = self.chats.clone();
+            let active = self.chat_id;
+            let asking = self.asking;
+            ui.list(SIDEBAR_LIST_HEIGHT, |ui| {
+                if chats.is_empty() {
+                    ui.text("No chats yet").small();
+                }
+                for chat in &chats {
+                    ui.id(chat.id, |ui| {
+                        let label = if chat.id == active { format!("• {}", chat.title) } else { chat.title.clone() };
+                        if ui.button(label).clicked() && !asking {
+                            chosen = Some(chat.id);
+                        }
+                    });
+                }
+            });
+            ui.enabled(self.chat_id != 0 && !self.asking, |ui| {
+                if ui.button("Delete chat").clicked() {
+                    delete_chat = true;
+                }
+            });
+            if ui.button("Settings").clicked() {
+                settings = true;
+            }
+        })
+        .width(SIDEBAR_WIDTH)
+        .padding(6);
+        if new_chat && !self.asking {
+            self.forget_plan();
+        }
+        if settings {
+            Self::OPTIONS_WINDOW.open();
+        }
+        if let Some(id) = chosen {
+            self.open_chat(id);
+        }
+        if delete_chat && self.chat_id != 0 {
+            let id = self.chat_id;
+            self.delete_chat(id);
+        }
+    }
+
+    fn draw_main(&mut self, ui: &mut Ui) {
+        ui.boxed(|ui| {
+            self.draw_top(ui);
+            ui.list(CHAT_HEIGHT, |ui| {
+                self.draw_chat(ui);
+                self.draw_alerts(ui);
+                self.draw_command_card(ui);
+                self.draw_shop_card(ui);
+                self.draw_floor_card(ui);
+                self.draw_market_card(ui);
+                self.draw_value_card(ui);
+                self.draw_plan_card(ui);
+            })
+            .from_bottom();
+            self.draw_composer(ui);
+        })
+        .width(MAIN_WIDTH)
+        .padding(0);
+    }
+
+    fn draw_top(&mut self, ui: &mut Ui) {
+        ui.row(|ui| {
+            ui.canvas(48, 46, |draw| self.draw_agent(draw));
+            ui.column(|ui| {
+                ui.text("Agent").bold();
+                if self.asking {
+                    ui.text("Thinking…").small();
+                } else {
+                    let place = match Room.info() {
+                        Some(room) => format!("{} x {}", room.width, room.length),
+                        None => "Not in a room".to_owned(),
+                    };
+                    ui.text(format!("AI room assistant · {place}")).small();
+                }
+            });
+        });
+    }
+
+    fn draw_onboarding(&mut self, ui: &mut Ui) {
+        ui.text("Hi, I'm Agent. Paste your API key or choose a local model to start designing rooms.");
+        let before = self.source;
+        if ui.choice("Provider", &mut self.source).changed() {
+            self.switch_source(before);
+        }
+        if self.source.needs_key() {
+            let changed = ui
+                .input("API key", &mut self.api_key)
+                .password()
+                .longest(200)
+                .help("Saved in a file of this plugin, not in its settings")
+                .changed();
+            if changed {
+                self.save_key();
+                if !self.api_key.trim().is_empty() && !self.models_asked {
+                    self.models_asked = true;
+                    self.load_models();
+                }
+            }
+        } else {
+            ui.text("This model runs on this computer and needs no API key.").small();
+        }
+    }
+
+    pub(crate) fn draw_settings_window(&mut self, ui: &mut Ui) {
+        let before = self.source;
+        if ui.choice("Provider", &mut self.source).changed() {
+            self.switch_source(before);
+        }
+        if self.source.needs_key() {
+            let changed = ui
+                .input("API key", &mut self.api_key)
+                .password()
+                .longest(200)
+                .help("Saved in a file of this plugin, not in its settings")
+                .changed();
+            if changed {
+                self.save_key();
+                if !self.api_key.trim().is_empty() && !self.models_asked {
+                    self.models_asked = true;
+                    self.load_models();
+                }
+            }
+        } else {
+            ui.text(format!("Endpoint: {}", self.source.base())).small();
+        }
+        let options = self.model_options();
+        let mut refresh = false;
+        ui.row(|ui| {
+            ui.pick_text("Model", &mut self.model, &options);
+            if ui.button("Refresh models").busy(self.loading_models).clicked() {
+                refresh = true;
+            }
+        });
+        if options.is_empty() {
+            ui.input("Model name", &mut self.model).longest(120).placeholder("Write the model name");
+        }
+        if refresh {
+            self.load_models();
+        }
+        if !self.models_error.is_empty() {
+            ui.alert(Tone::Warning, self.models_error.clone());
+        }
+        self.draw_shape_picker(ui);
+        self.draw_color_picker(ui);
+        ui.toggle("Include my inventory", &mut self.send_inventory);
+        ui.toggle("Include Builders Club", &mut self.use_club);
+        ui.fold("Sources", |ui| {
+            ui.text("Furniture and wired knowledge is based on these fan sites:").small();
+            for (name, address) in [
+                ("WiredSnippets", "https://wiredsnippets.com/"),
+                ("Habbox Wiki", "https://habboxwiki.com/"),
+                ("HabbOne Furnidex", "https://www.habbone.fr/furnidex"),
+                ("HabbOne WIRED Wiki", "https://www.habbone.fr/wiki/wired"),
+                ("HabboBites Wired Guides", "https://www.habbobites.com/articles/wired-guides"),
+                ("EASYWIRED", "https://www.easywired.de/"),
+                ("Habborator Furniture Charts", "https://habborator.org/furniture/"),
+            ] {
+                if ui.link(name).clicked() {
+                    Web.open(address);
+                }
+            }
+        });
+    }
+
+    fn draw_shape_picker(&mut self, ui: &mut Ui) {
+        ui.text("Bot shape").small();
+        let mut chosen = None;
+        let current = self.shape;
+        let base = self.color.palette().1;
+        ui.row(|ui| {
+            for shape in [BotShape::Circle, BotShape::Squircle, BotShape::Pebble, BotShape::Hexagon] {
+                let label = match shape {
+                    BotShape::Circle => "Circle",
+                    BotShape::Squircle => "Squircle",
+                    BotShape::Pebble => "Pebble",
+                    BotShape::Hexagon => "Hexagon",
+                };
+                let background = if current == shape { Color::of(0xd7edf3) } else { CARD_BG };
+                let touch = ui
+                    .canvas(44, 44, |draw| {
+                        draw.rect((0, 0), (44, 44)).color(background).id(1);
+                        self.draw_shape_preview(draw, shape, base);
+                    })
+                    .tip(Hotel.translate(label))
+                    .touched();
+                if touch.and_then(|touch| touch.clicked()).is_some() {
+                    chosen = Some(shape);
+                }
+            }
+        });
+        if let Some(shape) = chosen {
+            self.shape = shape;
+        }
+    }
+
+    fn draw_color_picker(&mut self, ui: &mut Ui) {
+        ui.text("Bot colour").small();
+        let mut chosen = None;
+        let current = self.color;
+        ui.row(|ui| {
+            for color in [
+                BotColor::Mint,
+                BotColor::Sky,
+                BotColor::Cobalt,
+                BotColor::Lilac,
+                BotColor::Bubblegum,
+                BotColor::Cherry,
+                BotColor::Honey,
+                BotColor::Lime,
+            ] {
+                let label = match color {
+                    BotColor::Mint => "Mint",
+                    BotColor::Sky => "Sky",
+                    BotColor::Cobalt => "Cobalt",
+                    BotColor::Lilac => "Lilac",
+                    BotColor::Bubblegum => "Bubblegum",
+                    BotColor::Cherry => "Cherry",
+                    BotColor::Honey => "Honey",
+                    BotColor::Lime => "Lime",
+                };
+                let background = if current == color { Color::of(0xd7edf3) } else { CARD_BG };
+                let (lit, base, _, _) = color.palette();
+                let touch = ui
+                    .canvas(36, 36, |draw| {
+                        draw.rect((0, 0), (36, 36)).color(background).id(1);
+                        draw.circle((18, 18), 12).color(base);
+                        draw.circle((14, 13), 4).color(lit).opacity(70);
+                    })
+                    .tip(Hotel.translate(label))
+                    .touched();
+                if touch.and_then(|touch| touch.clicked()).is_some() {
+                    chosen = Some(color);
+                }
+            }
+        });
+        if let Some(color) = chosen {
+            self.color = color;
+        }
+    }
+
+    fn draw_alerts(&mut self, ui: &mut Ui) {
         if !self.error.is_empty() {
             ui.alert(Tone::Danger, self.error.clone());
         }
@@ -30,185 +292,84 @@ impl Agent {
         if self.wired_dropped > 0 {
             ui.alert(Tone::Warning, format!("{} wired settings were left out", self.wired_dropped));
         }
-        self.draw_conversation(ui);
-        self.draw_command_card(ui);
-        self.draw_shop_card(ui);
-        self.draw_floor_card(ui);
-        self.draw_market_card(ui);
-        self.draw_value_card(ui);
-        self.draw_plan_card(ui);
-        self.draw_composer(ui);
-        ui.text("Agent only plans; Ezbuilder or Presets builds it.").small();
     }
 
-    fn draw_top(&mut self, ui: &mut Ui) {
-        ui.row(|ui| {
-            ui.canvas(48, 46, |draw| self.draw_agent(draw));
-            ui.column(|ui| {
-                ui.text("Agent").bold();
-                if self.asking {
-                    ui.text("Thinking…").small();
-                } else {
-                    ui.text("AI room assistant").small();
-                }
-            });
-        });
-    }
-
-    fn draw_onboarding(&mut self, ui: &mut Ui) {
-        ui.text("Hi, I'm Agent. Paste your OpenCode API key to start designing rooms.");
-        let changed = ui
-            .input("OpenCode API key", &mut self.api_key)
-            .password()
-            .longest(200)
-            .help("Saved in a file of this plugin, not in its settings")
-            .changed();
-        if changed {
-            Storage.save(KEY_FILE, &self.api_key);
-            if !self.api_key.trim().is_empty() && !self.models_asked {
-                self.models_asked = true;
-                self.load_models();
-            }
-        }
-    }
-
-    fn draw_settings(&mut self, ui: &mut Ui) {
-        ui.fold("Settings", |ui| {
-            let changed = ui
-                .input("OpenCode API key", &mut self.api_key)
-                .password()
-                .longest(200)
-                .help("Saved in a file of this plugin, not in its settings")
-                .changed();
-            if changed {
-                Storage.save(KEY_FILE, &self.api_key);
-            }
-            let options = self.model_options();
-            let mut refresh = false;
-            ui.row(|ui| {
-                ui.pick_text("Model", &mut self.model, &options);
-                if ui.button("Refresh models").busy(self.loading_models).clicked() {
-                    refresh = true;
-                }
-            });
-            if refresh {
-                self.load_models();
-            }
-            if !self.models_error.is_empty() {
-                ui.alert(Tone::Warning, self.models_error.clone());
-            }
-            ui.choice("Billing", &mut self.billing);
-            ui.choice("Bot shape", &mut self.shape);
-            ui.choice("Bot colour", &mut self.color);
-            ui.toggle("Include my inventory", &mut self.send_inventory);
-            ui.toggle("Include Builders Club", &mut self.use_club);
-            let hidden = ui.toggle("Hide the room behind the blueprints", &mut self.hide_room).changed();
-            if hidden && !self.hide_room {
-                Things::Furni.clean();
-            } else if hidden && self.hide_room && self.ghosts {
-                Things::Furni.hide();
-            }
-            ui.fold("Sources", |ui| {
-                ui.text("Furniture and wired knowledge is based on these fan sites:").small();
-                for (name, address) in [
-                    ("WiredSnippets", "https://wiredsnippets.com/"),
-                    ("Habbox Wiki", "https://habboxwiki.com/"),
-                    ("HabbOne Furnidex", "https://www.habbone.fr/furnidex"),
-                    ("HabbOne WIRED Wiki", "https://www.habbone.fr/wiki/wired"),
-                    ("HabboBites Wired Guides", "https://www.habbobites.com/articles/wired-guides"),
-                    ("EASYWIRED", "https://www.easywired.de/"),
-                    ("Habborator Furniture Charts", "https://habborator.org/furniture/"),
-                ] {
-                    if ui.link(name).clicked() {
-                        Web.open(address);
-                    }
-                }
-            });
-        });
-    }
-
-    fn draw_room_state(&mut self, ui: &mut Ui) {
-        match Room.info() {
-            Some(room) => {
-                ui.row(|ui| {
-                    ui.text(format!("{} x {}", room.width, room.length)).small();
-                    if let Some(room_owner) = room.owner.strip_prefix('@') {
-                        let _ = room_owner;
-                    }
-                });
-            }
-            None => {
-                ui.alert(Tone::Warning, "You are not in a room");
-            }
-        }
-    }
-
-    fn draw_conversation(&mut self, ui: &mut Ui) {
+    fn draw_chat(&mut self, ui: &mut Ui) {
         let turns = self.turns.clone();
         let asking = self.asking;
+        let pending = if asking { self.asked.clone() } else { String::new() };
         let mut chosen: Option<&'static str> = None;
-        ui.list(140, |ui| {
-            if turns.is_empty() {
-                ui.boxed(|ui| {
-                    ui.text("Hi, I'm Agent. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.");
-                })
-                .color(USER_BG)
-                .round(10)
-                .padding(10);
-                if !asking {
-                    ui.text("Try one of these").small();
-                    ui.grid(1, |ui| {
-                        for idea in [
-                            "Design a cosy reading corner",
-                            "Raise everything 2 blocks",
-                            "Tell me what you would change here",
-                        ] {
-                            let clicked = ui
-                                .boxed(|ui| {
-                                    ui.text(Hotel.translate(idea));
-                                })
-                                .color(CARD_BG)
-                                .border(CARD_BORDER)
-                                .round(8)
-                                .padding(8)
-                                .clicked();
-                            if clicked {
-                                chosen = Some(idea);
-                            }
+        if turns.is_empty() {
+            ui.boxed(|ui| {
+                ui.text("Hi, I'm Agent. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.");
+            })
+            .color(USER_BG)
+            .round(10)
+            .padding(10);
+            if !asking {
+                ui.text("Try one of these").small();
+                ui.grid(1, |ui| {
+                    for idea in [
+                        "Design a cosy reading corner",
+                        "Raise everything 2 blocks",
+                        "Tell me what you would change here",
+                    ] {
+                        let clicked = ui
+                            .boxed(|ui| {
+                                ui.text(Hotel.translate(idea));
+                            })
+                            .color(CARD_BG)
+                            .border(CARD_BORDER)
+                            .round(8)
+                            .padding(8)
+                            .clicked();
+                        if clicked {
+                            chosen = Some(idea);
                         }
-                    });
-                }
-            }
-            for (at, turn) in turns.iter().enumerate() {
-                ui.id(at, |ui| {
-                    ui.boxed(|ui| {
-                        ui.text("You").small();
-                        ui.text(&turn.ask);
-                    })
-                    .color(USER_BG)
-                    .round(10)
-                    .padding(8);
-                    ui.space(4);
-                    ui.boxed(|ui| {
-                        ui.text("Agent").small();
-                        ui.text(&turn.reply);
-                    })
-                    .color(CARD_BG)
-                    .border(CARD_BORDER)
-                    .round(10)
-                    .padding(8);
-                    ui.space(6);
+                    }
                 });
             }
-            if asking {
+        }
+        for (at, turn) in turns.iter().enumerate() {
+            ui.id(at, |ui| {
                 ui.boxed(|ui| {
-                    ui.text("Thinking…");
+                    ui.text("You").small();
+                    ui.text(&turn.ask);
                 })
                 .color(USER_BG)
                 .round(10)
                 .padding(8);
+                ui.space(4);
+                ui.boxed(|ui| {
+                    ui.text("Agent").small();
+                    ui.text(&turn.reply);
+                })
+                .color(CARD_BG)
+                .border(CARD_BORDER)
+                .round(10)
+                .padding(8);
+                ui.space(6);
+            });
+        }
+        if asking {
+            if !pending.is_empty() {
+                ui.boxed(|ui| {
+                    ui.text("You").small();
+                    ui.text(&pending);
+                })
+                .color(USER_BG)
+                .round(10)
+                .padding(8);
+                ui.space(4);
             }
-        });
+            ui.boxed(|ui| {
+                ui.text("Thinking…");
+            })
+            .color(USER_BG)
+            .round(10)
+            .padding(8);
+            ui.space(6);
+        }
         if let Some(idea) = chosen {
             self.suggest(idea);
         }
@@ -462,15 +623,13 @@ impl Agent {
             .longest(600)
             .placeholder("A cosy reading corner with what I have")
             .submitted();
+        let mut send = false;
         ui.row(|ui| {
             if ui.button("Send").main().busy(self.asking).clicked() {
-                self.ask();
-            }
-            if ui.button("New chat").clicked() {
-                self.forget_plan();
+                send = true;
             }
         });
-        if ready {
+        if ready || send {
             self.ask();
         }
     }

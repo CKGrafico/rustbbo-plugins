@@ -16,13 +16,6 @@ pub struct Message {
     pub content: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
-pub struct ChatRequest {
-    pub model: String,
-    pub reasoning_effort: String,
-    pub messages: Vec<Message>,
-}
-
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct ChatMessage {
@@ -127,13 +120,67 @@ pub fn user_content(words: &str, snapshot: &Snapshot) -> String {
     text
 }
 
-pub fn request(model: &str, history: &[Message], content: String) -> ChatRequest {
+fn system_text() -> String {
+    format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{HISTORY}\n\n{MARKET}\n\n{WIRED}\n\n{PLUGINS}")
+}
+
+pub fn messages(history: &[Message], content: String) -> Vec<Message> {
     let mut messages = Vec::with_capacity(history.len() + 2);
-    messages.push(Message {
-        role: "system".to_owned(),
-        content: format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{HISTORY}\n\n{MARKET}\n\n{WIRED}\n\n{PLUGINS}"),
-    });
+    messages.push(Message { role: "system".to_owned(), content: system_text() });
     messages.extend(history.iter().cloned());
     messages.push(Message { role: "user".to_owned(), content });
-    ChatRequest { model: model.trim().to_owned(), reasoning_effort: "low".to_owned(), messages }
+    messages
+}
+
+pub fn follow_up(history: &[Message], sent: &str, raw: &str, data: String) -> Vec<Message> {
+    let mut messages = Vec::with_capacity(history.len() + 4);
+    messages.push(Message { role: "system".to_owned(), content: system_text() });
+    messages.extend(history.iter().cloned());
+    messages.push(Message { role: "user".to_owned(), content: sent.to_owned() });
+    messages.push(Message { role: "assistant".to_owned(), content: raw.to_owned() });
+    messages.push(Message { role: "user".to_owned(), content: data });
+    messages
+}
+
+pub fn openai_body(model: &str, messages: &[Message]) -> serde_json::Value {
+    serde_json::json!({"model": model.trim(), "messages": messages})
+}
+
+pub fn anthropic_body(model: &str, messages: &[Message]) -> serde_json::Value {
+    let system: Vec<&str> = messages.iter().filter(|message| message.role == "system").map(|message| message.content.as_str()).collect();
+    let conversation: Vec<serde_json::Value> = messages
+        .iter()
+        .filter(|message| message.role != "system")
+        .map(|message| serde_json::json!({"role": message.role, "content": message.content}))
+        .collect();
+    serde_json::json!({
+        "model": model.trim(),
+        "max_tokens": 4096,
+        "system": system.join("\n\n"),
+        "messages": conversation,
+    })
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+struct AnthropicPart {
+    text: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+struct AnthropicResponse {
+    content: Vec<AnthropicPart>,
+}
+
+pub fn response_content(text: &str) -> Option<String> {
+    if let Ok(chat) = serde_json::from_str::<ChatResponse>(text)
+        && let Some(content) = chat.content()
+    {
+        return Some(content);
+    }
+    let body = serde_json::from_str::<AnthropicResponse>(text).ok()?;
+    let joined: String = body.content.into_iter().filter_map(|part| part.text).collect();
+    let trimmed = joined.trim();
+    (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }

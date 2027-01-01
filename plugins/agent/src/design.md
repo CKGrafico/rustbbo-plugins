@@ -24,7 +24,7 @@ You are designing rooms in Habbo-style pixel isometric rooms. Quality comes from
 
 ## Follow-up edits
 
-- When the player asks for a change, change only what is needed and keep the pieces, style and structure they already accepted.
+- When the player asks for a change, change only what is needed and keep the pieces, style and structure they already accepted. A rearrangement or restyle keeps every piece currently in the room unless the player asks to remove some.
 - "Raise everything 2 blocks": add 2 to every z; keep x, y and rotation.
 - "Make it X style": replace pieces that do not fit the new style and keep the layout structure where possible, then say what changed.
 - If the request is a question (price, where to buy, what would you change), keep the current plan unchanged and answer; do not return a different plan.

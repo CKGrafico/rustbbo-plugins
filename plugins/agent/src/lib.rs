@@ -11,17 +11,16 @@ mod tests;
 use std::collections::BTreeMap;
 
 use plugins::prelude::*;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::plan::{FloorProposal, Piece, Suggestion};
-use crate::prompt::{ApiError, ChatResponse, Message, request, user_content};
+use crate::prompt::{ApiError, Message, user_content};
 use crate::wired::Wired;
 
-const ENDPOINT_GO: &str = "https://opencode.ai/inference/go/openai/v1/chat/completions";
-const ENDPOINT_PAY: &str = "https://opencode.ai/inference/openai/v1/chat/completions";
-const MODELS_GO: &str = "https://opencode.ai/inference/go/openai/v1/models";
-const MODELS_PAY: &str = "https://opencode.ai/inference/openai/v1/models";
 const KEY_FILE: &str = "key.json";
+const KEYS_FILE: &str = "keys.json";
+const CHATS_FILE: &str = "chats.json";
+const ANTHROPIC_VERSION: &str = "2023-06-01";
 const TAG: &str = "chat";
 const MODELS_TAG: &str = "models";
 const MOST_TURNS: usize = 6;
@@ -32,27 +31,103 @@ pub(crate) const CARD_BG: Color = Color::of(0xffffff);
 pub(crate) const CARD_BORDER: Color = Color::of(0xd5e6ec);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Choice)]
-enum Billing {
+enum Source {
     #[default]
     #[label("OpenCode Go")]
-    Go,
-    #[label("Pay as you go")]
-    PayAsYouGo,
+    OpenCodeGo,
+    #[label("OpenCode Pay as you go")]
+    OpenCodePay,
+    #[label("Anthropic (Claude)")]
+    Anthropic,
+    #[label("OpenAI")]
+    OpenAi,
+    #[label("OpenRouter")]
+    OpenRouter,
+    #[label("Groq")]
+    Groq,
+    #[label("Mistral")]
+    Mistral,
+    #[label("DeepSeek")]
+    DeepSeek,
+    #[label("Google Gemini")]
+    Gemini,
+    #[label("Ollama (local)")]
+    Ollama,
+    #[label("LM Studio (local)")]
+    LmStudio,
+    #[label("llama.cpp (local)")]
+    LlamaCpp,
+    #[label("Claude Code bridge (local)")]
+    ClaudeCode,
 }
 
-impl Billing {
-    fn endpoint(self) -> &'static str {
+impl Source {
+    fn id(self) -> &'static str {
         match self {
-            Self::Go => ENDPOINT_GO,
-            Self::PayAsYouGo => ENDPOINT_PAY,
+            Self::OpenCodeGo => "opencode-go",
+            Self::OpenCodePay => "opencode-pay",
+            Self::Anthropic => "anthropic",
+            Self::OpenAi => "openai",
+            Self::OpenRouter => "openrouter",
+            Self::Groq => "groq",
+            Self::Mistral => "mistral",
+            Self::DeepSeek => "deepseek",
+            Self::Gemini => "gemini",
+            Self::Ollama => "ollama",
+            Self::LmStudio => "lm-studio",
+            Self::LlamaCpp => "llama-cpp",
+            Self::ClaudeCode => "claude-code",
         }
     }
 
-    fn models_endpoint(self) -> &'static str {
+    fn base(self) -> &'static str {
         match self {
-            Self::Go => MODELS_GO,
-            Self::PayAsYouGo => MODELS_PAY,
+            Self::OpenCodeGo => "https://opencode.ai/inference/go/openai/v1",
+            Self::OpenCodePay => "https://opencode.ai/inference/openai/v1",
+            Self::Anthropic => "https://api.anthropic.com/v1",
+            Self::OpenAi => "https://api.openai.com/v1",
+            Self::OpenRouter => "https://openrouter.ai/api/v1",
+            Self::Groq => "https://api.groq.com/openai/v1",
+            Self::Mistral => "https://api.mistral.ai/v1",
+            Self::DeepSeek => "https://api.deepseek.com/v1",
+            Self::Gemini => "https://generativelanguage.googleapis.com/v1beta/openai",
+            Self::Ollama => "http://127.0.0.1:11434/v1",
+            Self::LmStudio => "http://127.0.0.1:1234/v1",
+            Self::LlamaCpp => "http://127.0.0.1:8080/v1",
+            Self::ClaudeCode => "http://127.0.0.1:3456/v1",
         }
+    }
+
+    fn chat_url(self) -> String {
+        if self == Self::Anthropic {
+            format!("{}/messages", self.base())
+        } else {
+            format!("{}/chat/completions", self.base())
+        }
+    }
+
+    fn models_url(self) -> String {
+        format!("{}/models", self.base())
+    }
+
+    fn is_anthropic(self) -> bool {
+        self == Self::Anthropic
+    }
+
+    fn is_opencode(self) -> bool {
+        matches!(self, Self::OpenCodeGo | Self::OpenCodePay)
+    }
+
+    fn is_local(self) -> bool {
+        matches!(self, Self::Ollama | Self::LmStudio | Self::LlamaCpp | Self::ClaudeCode)
+    }
+
+    fn needs_key(self) -> bool {
+        !self.is_local()
+    }
+
+    fn default_model(self) -> &'static str {
+        if self.is_opencode() { "deepseek-v4.1-flash" } else { "" }
     }
 }
 
@@ -140,19 +215,28 @@ struct ValueReport {
     prices: BTreeMap<String, (i32, i32, i32)>,
     done: bool,
     tick: u32,
+    next: usize,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Turn {
     ask: String,
     reply: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+struct Chat {
+    id: i64,
+    title: String,
+    turns: Vec<Turn>,
+    history: Vec<Message>,
+}
+
 #[plugin]
 struct Agent {
-    #[default("deepseek-v4.1-flash-fast")]
+    #[default("deepseek-v4.1-flash")]
     model: String,
-    billing: Billing,
+    source: Source,
     shape: BotShape,
     color: BotColor,
     #[default(true)]
@@ -161,11 +245,11 @@ struct Agent {
     use_club: bool,
     #[default(true)]
     show_ghosts: bool,
-    #[default(true)]
-    hide_room: bool,
     prompt: String,
     #[skip]
     api_key: String,
+    #[skip]
+    keys: BTreeMap<String, String>,
     #[skip]
     session: String,
     #[skip]
@@ -213,6 +297,10 @@ struct Agent {
     #[skip]
     turns: Vec<Turn>,
     #[skip]
+    chats: Vec<Chat>,
+    #[skip]
+    chat_id: i64,
+    #[skip]
     history: Vec<Message>,
     #[skip]
     asked: String,
@@ -249,9 +337,6 @@ struct Agent {
 impl Agent {
     fn show(&mut self) {
         Scenery.remove_ghosts();
-        if self.hide_room {
-            Things::Furni.hide();
-        }
         for piece in &self.pieces {
             let direction = Direction::ALL.get(piece.rotation.rem_euclid(8) as usize).copied().unwrap_or(Direction::North);
             Ghost::new(&piece.code, (piece.x, piece.y))
@@ -269,7 +354,6 @@ impl Agent {
     fn hide(&mut self) {
         if self.ghosts {
             Scenery.remove_ghosts();
-            Things::Furni.clean();
             self.ghosts = false;
         }
     }
@@ -296,6 +380,7 @@ impl Agent {
         self.copied = false;
         self.asking = false;
         self.turns.clear();
+        self.chat_id = 0;
         self.history.clear();
         self.asked.clear();
         self.sent.clear();
@@ -313,34 +398,38 @@ impl Agent {
 
     fn ask(&mut self) {
         let words = self.prompt.trim().to_owned();
-        self.ask_words(&words);
+        if self.ask_words(&words) {
+            self.prompt.clear();
+        }
     }
 
     fn propose_another(&mut self) {
-        self.ask_words("Give me another idea for my last request: a different layout and style, same room and rules. Reply in the same language as my last request.");
+        let instruction = "Give me another idea for my last request: a different layout and style, same room and rules. Reply in the same language as my last request.";
+        if self.ask_words(instruction) {
+            self.asked = Hotel.translate("Another idea");
+        }
     }
 
-    fn ask_words(&mut self, words: &str) {
+    fn ask_words(&mut self, words: &str) -> bool {
         if self.asking {
-            return;
+            return false;
         }
         let words = words.trim();
         if words.is_empty() {
             self.error = "Write what you want first".to_owned();
-            return;
+            return false;
         }
-        let key = self.api_key.trim().to_owned();
-        if key.is_empty() {
-            self.error = "Add your OpenCode API key first".to_owned();
-            return;
+        if self.source.needs_key() && self.api_key.trim().is_empty() {
+            self.error = "Add your API key first".to_owned();
+            return false;
         }
         let Some(snapshot) = room::current(self.send_inventory, self.use_club) else {
             self.error = "You are not in a room".to_owned();
-            return;
+            return false;
         };
         if snapshot.room.is_empty() && snapshot.stock.is_empty() && snapshot.lent.is_empty() {
             self.error = "There is nothing to design with".to_owned();
-            return;
+            return false;
         }
         if self.session.is_empty() {
             self.session = format!("ses_agent_{}", Clock.seconds());
@@ -348,6 +437,7 @@ impl Agent {
         self.error.clear();
         self.copied = false;
         self.asking = true;
+        self.retried = false;
         self.looked = false;
         self.waiting = None;
         self.waiting_raw.clear();
@@ -367,29 +457,104 @@ impl Agent {
         let content = user_content(words, &snapshot);
         self.asked = words.to_owned();
         self.sent = content.clone();
-        let body = request(&self.model, &self.history, content);
-        Web.request(
-            &Request::post(self.billing.endpoint())
-                .header("Authorization", format!("Bearer {key}"))
-                .header("x-opencode-session", self.session.clone())
-                .json(&body)
-                .tag(TAG),
-        );
+        let conversation = prompt::messages(&self.history, content);
+        self.send_conversation(&conversation);
+        true
+    }
+
+    fn send_conversation(&mut self, conversation: &[Message]) {
+        let body = match self.source {
+            Source::Anthropic => prompt::anthropic_body(&self.model, conversation),
+            Source::OpenCodeGo | Source::OpenCodePay => {
+                serde_json::json!({"model": self.model.trim(), "reasoning_effort": "low", "messages": conversation})
+            }
+            _ => prompt::openai_body(&self.model, conversation),
+        };
+        let key = self.api_key.trim().to_owned();
+        let mut request = Request::post(self.source.chat_url()).json(&body).tag(TAG);
+        if self.source.is_anthropic() {
+            request = request.header("x-api-key", key).header("anthropic-version", ANTHROPIC_VERSION);
+        } else if !key.is_empty() {
+            request = request.header("Authorization", format!("Bearer {key}"));
+        }
+        if self.source.is_opencode() {
+            request = request.header("x-opencode-session", self.session.clone());
+        }
+        Web.request(&request);
+    }
+
+    fn save_key(&mut self) {
+        self.keys.insert(self.source.id().to_owned(), self.api_key.clone());
+        Storage.save(KEYS_FILE, &self.keys);
+    }
+
+    fn switch_source(&mut self, before: Source) {
+        if before == self.source {
+            return;
+        }
+        self.keys.insert(before.id().to_owned(), self.api_key.clone());
+        self.api_key = self.keys.get(self.source.id()).cloned().unwrap_or_default();
+        self.model = self.source.default_model().to_owned();
+        self.models.clear();
+        self.models_error.clear();
+        self.models_asked = false;
+        Storage.save(KEYS_FILE, &self.keys);
+        if self.source.is_local() || !self.api_key.trim().is_empty() {
+            self.models_asked = true;
+            self.load_models();
+        }
+    }
+
+    fn create_chat(&mut self, words: &str) {
+        let mut id = Clock.seconds();
+        while self.chats.iter().any(|chat| chat.id == id) {
+            id += 1;
+        }
+        let title: String = words.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(32).collect();
+        let title = if title.is_empty() { "New chat".to_owned() } else { title };
+        self.chats.insert(0, Chat { id, title, turns: Vec::new(), history: Vec::new() });
+        self.chat_id = id;
+    }
+
+    fn store_chat(&mut self) {
+        if self.chat_id == 0 {
+            return;
+        }
+        if let Some(chat) = self.chats.iter_mut().find(|chat| chat.id == self.chat_id) {
+            chat.turns = self.turns.clone();
+            chat.history = self.history.clone();
+        }
+        Storage.save(CHATS_FILE, &self.chats);
+    }
+
+    fn open_chat(&mut self, id: i64) {
+        if self.asking {
+            return;
+        }
+        let Some(chat) = self.chats.iter().find(|chat| chat.id == id).cloned() else {
+            return;
+        };
+        self.forget_plan();
+        self.chat_id = chat.id;
+        self.turns = chat.turns;
+        self.history = chat.history;
+        self.answer = self.turns.last().map(|turn| turn.reply.clone()).unwrap_or_default();
+    }
+
+    fn delete_chat(&mut self, id: i64) {
+        if self.asking {
+            return;
+        }
+        self.chats.retain(|chat| chat.id != id);
+        if self.chat_id == id {
+            self.forget_plan();
+        }
+        Storage.save(CHATS_FILE, &self.chats);
     }
 
     fn send_market_answer(&mut self, raw: String, data: String) {
-        let mut follow = self.history.clone();
-        follow.push(Message { role: "user".to_owned(), content: self.sent.clone() });
-        follow.push(Message { role: "assistant".to_owned(), content: raw });
-        let key = self.api_key.trim().to_owned();
-        let body = request(&self.model, &follow, data);
-        Web.request(
-            &Request::post(self.billing.endpoint())
-                .header("Authorization", format!("Bearer {key}"))
-                .header("x-opencode-session", self.session.clone())
-                .json(&body)
-                .tag(TAG),
-        );
+        let conversation = prompt::follow_up(&self.history, &self.sent, &raw, data);
+        self.send_conversation(&conversation);
     }
 
     fn finish(&mut self, reply: &WebReply) {
@@ -405,16 +570,8 @@ impl Agent {
             if !self.retried && reply.failure.as_deref().is_some_and(|why| why.contains("timeout")) {
                 self.retried = true;
                 self.asking = true;
-                let content = self.sent.clone();
-                let body = request(&self.model, &self.history, content);
-                let key = self.api_key.trim().to_owned();
-                Web.request(
-                    &Request::post(self.billing.endpoint())
-                        .header("Authorization", format!("Bearer {key}"))
-                        .header("x-opencode-session", self.session.clone())
-                        .json(&body)
-                        .tag(TAG),
-                );
+                let conversation = prompt::messages(&self.history, self.sent.clone());
+                self.send_conversation(&conversation);
                 return;
             }
             self.error = reason;
@@ -425,7 +582,7 @@ impl Agent {
             self.waiting_raw.clear();
             return;
         }
-        let Some(content) = reply.json::<ChatResponse>().and_then(|chat| chat.content()) else {
+        let Some(content) = prompt::response_content(&reply.text()) else {
             self.error = "The answer was not understood".to_owned();
             self.asked.clear();
             self.sent.clear();
@@ -503,8 +660,14 @@ impl Agent {
                 self.hide();
             }
         }
-        if parsed.room_value {
-            self.start_room_value();
+        if parsed.room_value && !self.looked {
+            self.looked = true;
+            self.waiting_raw = content.clone();
+            if self.start_room_value() {
+                self.asking = true;
+                return;
+            }
+            self.waiting_raw.clear();
         }
         if let Some(name) = parsed.save.clone()
             && !self.pieces.is_empty()
@@ -518,7 +681,11 @@ impl Agent {
         }
         self.waiting = None;
         self.waiting_raw.clear();
-        self.turns.push(Turn { ask: std::mem::take(&mut self.asked), reply: parsed.reply });
+        let ask = std::mem::take(&mut self.asked);
+        if self.chat_id == 0 {
+            self.create_chat(&ask);
+        }
+        self.turns.push(Turn { ask, reply: parsed.reply });
         while self.turns.len() > MOST_TURNS {
             self.turns.remove(0);
         }
@@ -527,22 +694,27 @@ impl Agent {
         while self.history.len() > MOST_TURNS * 2 {
             self.history.remove(0);
         }
-        self.prompt.clear();
+        self.store_chat();
         self.joy_until = Some(Clock.open_for() + Duration::from_millis(1800));
     }
 
     fn load_models(&mut self) {
-        let key = self.api_key.trim().to_owned();
-        if key.is_empty() || self.loading_models {
+        if self.loading_models || (self.source.needs_key() && self.api_key.trim().is_empty()) {
             return;
         }
         self.loading_models = true;
         self.models_error.clear();
-        Web.request(
-            &Request::get(self.billing.models_endpoint())
-                .header("Authorization", format!("Bearer {key}"))
-                .tag(MODELS_TAG),
-        );
+        let key = self.api_key.trim().to_owned();
+        let mut request = Request::get(self.source.models_url()).tag(MODELS_TAG);
+        if self.source.is_anthropic() {
+            request = request.header("x-api-key", key).header("anthropic-version", ANTHROPIC_VERSION);
+        } else if !key.is_empty() {
+            request = request.header("Authorization", format!("Bearer {key}"));
+        }
+        if self.source.is_opencode() {
+            request = request.header("x-opencode-session", self.session.clone());
+        }
+        Web.request(&request);
     }
 
     fn finish_models(&mut self, reply: &WebReply) {
@@ -584,7 +756,7 @@ impl Agent {
         list
     }
 
-    fn start_room_value(&mut self) {
+    fn start_room_value(&mut self) -> bool {
         let mut counts: BTreeMap<String, (String, i32)> = BTreeMap::new();
         for furni in Furniture.all() {
             if furni.class.on_wall || furni.class.code.starts_with("wf_") {
@@ -600,23 +772,61 @@ impl Agent {
         items.sort_by(|left, right| right.count.cmp(&left.count).then_with(|| left.name.cmp(&right.name)));
         items.truncate(10);
         if items.is_empty() {
-            return;
+            return false;
         }
         self.value_tick = self.value_tick.wrapping_add(1);
         let tick = self.value_tick;
-        let codes: Vec<String> = items.iter().map(|item| item.code.clone()).collect();
-        self.value_report = Some(ValueReport { items, prices: BTreeMap::new(), done: false, tick });
-        for code in &codes {
-            Market.ask_prices(code.as_str());
-        }
+        let first = items[0].code.clone();
+        self.value_report = Some(ValueReport { items, prices: BTreeMap::new(), done: false, tick, next: 0 });
+        Market.ask_prices(&first);
         Clock.after(Duration::from_secs(20), move |plugin: &mut Self| {
-            if let Some(report) = plugin.value_report.as_mut()
-                && report.tick == tick
-                && !report.done
-            {
-                report.done = true;
-            }
+            plugin.finish_value_report(tick);
         });
+        true
+    }
+
+    fn take_room_price(&mut self, prices: &MarketPrices) -> Option<u32> {
+        let report = self.value_report.as_mut().filter(|report| !report.done)?;
+        let position = report
+            .items
+            .iter()
+            .position(|item| item.code == prices.class)
+            .unwrap_or_else(|| report.next.min(report.items.len().saturating_sub(1)));
+        let code = report.items.get(position)?.code.clone();
+        report.prices.insert(code, (prices.average, prices.lowest, prices.offers));
+        report.next = report.items.iter().position(|item| !report.prices.contains_key(&item.code)).unwrap_or(report.items.len());
+        Some(report.tick)
+    }
+
+    fn next_room_code(&self) -> Option<String> {
+        let report = self.value_report.as_ref()?;
+        (!report.done).then(|| report.items.get(report.next).map(|item| item.code.clone())).flatten()
+    }
+
+    fn finish_value_report(&mut self, tick: u32) {
+        let Some(report) = self.value_report.as_mut().filter(|report| report.tick == tick && !report.done) else {
+            return;
+        };
+        report.done = true;
+        let raw = std::mem::take(&mut self.waiting_raw);
+        if raw.is_empty() {
+            self.asking = false;
+            return;
+        }
+        let mut data = String::from("Marketplace data for the furniture in the room:\n");
+        for item in &report.items {
+            match report.prices.get(&item.code) {
+                Some((average, lowest, offers)) => data.push_str(&format!(
+                    "- {} x{} ({}): average {} credits, lowest offer now {} credits, {} offers for sale now.\n",
+                    item.name, item.count, item.code, average, lowest, offers
+                )),
+                None => data.push_str(&format!("- {} x{} ({}): no market data.\n", item.name, item.count, item.code)),
+            }
+        }
+        data.push_str(
+            "\nUsing this market data, answer the player's last message. If the player asked which furniture is the most expensive, compare the averages. Answer ONLY with the JSON object described before. Include \"furni\" only if the layout changes.",
+        );
+        self.send_market_answer(raw, data);
     }
 
     fn copy(&mut self) {
@@ -633,6 +843,43 @@ impl Agent {
         }
         self.prompt = Hotel.translate(words);
         self.ask();
+    }
+
+    fn draw_shape_preview(&self, draw: &mut Sketch, shape: BotShape, color: Color) {
+        match shape {
+            BotShape::Circle => {
+                draw.circle((22, 22), 13).color(color);
+            }
+            BotShape::Squircle => {
+                let (x, y, size, radius) = (9i32, 9i32, 26u32, 8u32);
+                let radius_i = radius as i32;
+                let size_i = size as i32;
+                draw.rect((x + radius_i, y), (size - radius * 2, size)).color(color);
+                draw.rect((x, y + radius_i), (size, size - radius * 2)).color(color);
+                for (cx, cy) in [
+                    (x + radius_i, y + radius_i),
+                    (x + size_i - radius_i, y + radius_i),
+                    (x + radius_i, y + size_i - radius_i),
+                    (x + size_i - radius_i, y + size_i - radius_i),
+                ] {
+                    draw.circle((cx, cy), radius).color(color);
+                }
+            }
+            BotShape::Pebble => {
+                for (cx, cy, radius) in [(17, 25, 11), (27, 24, 12), (24, 17, 10)] {
+                    draw.circle((cx, cy), radius).color(color);
+                }
+            }
+            BotShape::Hexagon => {
+                let radius = 13.0f32;
+                let mut corners = [(0, 0); 6];
+                for (at, corner) in corners.iter_mut().enumerate() {
+                    let angle = at as f32 * std::f32::consts::TAU / 6.0;
+                    *corner = ((22.0 + angle.cos() * radius).round() as i32, (22.0 + (angle.sin() * radius).round()) as i32);
+                }
+                draw.polygon(corners).color(color);
+            }
+        }
     }
 
     fn draw_shape(&self, draw: &mut Sketch, color: Color, grow: i32, bob: i32) {
@@ -791,9 +1038,23 @@ impl Agent {
 #[events]
 impl Events for Agent {
     fn started(&mut self, _: &Started) {
-        let saved: Option<String> = Storage.load(KEY_FILE);
-        if let Some(saved) = saved {
-            self.api_key = saved;
+        let keys: Option<BTreeMap<String, String>> = Storage.load(KEYS_FILE);
+        if let Some(keys) = keys {
+            self.keys = keys;
+            self.api_key = self.keys.get(self.source.id()).cloned().unwrap_or_default();
+        } else {
+            let saved: Option<String> = Storage.load(KEY_FILE);
+            if let Some(saved) = saved {
+                self.api_key = saved;
+                self.keys.insert(self.source.id().to_owned(), self.api_key.clone());
+            }
+        }
+        let chats: Option<Vec<Chat>> = Storage.load(CHATS_FILE);
+        if let Some(chats) = chats {
+            self.chats = chats;
+        }
+        if self.model == "deepseek-v4.1-flash-fast" {
+            self.model = "deepseek-v4.1-flash".to_owned();
         }
         if self.session.is_empty() {
             self.session = format!("ses_agent_{}", Clock.seconds());
@@ -816,14 +1077,11 @@ impl Events for Agent {
     }
 
     fn market_prices(&mut self, prices: &MarketPrices) {
-        if let Some(report) = self.value_report.as_mut()
-            && !report.done
-            && report.items.iter().any(|item| item.code == prices.class)
-        {
-            report.prices.insert(prices.class.clone(), (prices.average, prices.lowest, prices.offers));
-            let all = report.items.iter().all(|item| report.prices.contains_key(&item.code));
-            if all {
-                report.done = true;
+        if let Some(tick) = self.take_room_price(prices) {
+            if let Some(code) = self.next_room_code() {
+                Market.ask_prices(&code);
+            } else {
+                self.finish_value_report(tick);
             }
             return;
         }
@@ -860,11 +1118,18 @@ impl Events for Agent {
 #[actions]
 impl Agent {
     /// Plans a room with AI and copies it as a preset for Ezbuilder or Presets.
-    #[window("Agent", width = 440, height = 560, resizable = true)]
+    #[window("Agent", width = 720)]
     #[command("agent")]
     #[toolbar("icon.png", "Open Agent")]
     fn panel(&mut self, ui: &mut Ui) {
         self.draw_panel(ui);
+    }
+
+    /// Opens the settings of Agent: model, billing, bot look and what it may read.
+    #[window("Agent settings", width = 400)]
+    fn options_window(&mut self, ui: &mut Ui) {
+        ui.accent(Color::of(0x0f7794));
+        self.draw_settings_window(ui);
     }
 
     /// Asks Agent a question or a room design and opens the chat.

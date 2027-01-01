@@ -2,14 +2,14 @@
 
 Designs your room with AI in a chat, shows the plan as blue blueprints in the room and copies it as a preset for **Ezbuilder** or **Presets**. It also plans wired logic, edits the room floor, answers marketplace price questions, and points you to the right command of the other installed plugins.
 
-Made by CKGrafico. Needs Rustbbo with the plugins API and the `inventory`, `clipboard`, `shop` and `web` permissions.
+Made by CKGrafico. Needs Rustbbo with the plugins API and the `inventory`, `clipboard`, `shop` and `web` permissions. The `web` permission asks the model provider you choose: OpenCode (Go or pay as you go), Anthropic (Claude), OpenAI, OpenRouter, Groq, Mistral, DeepSeek or Google Gemini, or a program on this computer (Ollama, LM Studio, llama.cpp or the Claude Code bridge) once the client supports local origins (PR Rustbbo #58).
 
 ## What it does
 
 1. Open the chat with the bot icon in the bottom bar or with `:agent`.
-2. Paste your OpenCode API key the first time. It is kept in a file of the plugin on this computer, apart from its settings, and the settings fold at the top lets you change the key, model, billing or inventory sharing later.
+2. Paste your API key the first time (or pick a local provider in the provider menu). Keys are kept in a file of the plugin on this computer, apart from its settings. Open **Settings** on the left to change the provider, its key, the model list from that provider, the bot look or what Agent may read.
 3. Tell the bot what you want, for example *a cosy reading corner with what I have*, or click one of the suggested prompts.
-4. Agent sends the conversation, the room size and a compact list of the furniture in the room (and of your inventory and the furniture the Builders Club lends in the room, if you allow them) to OpenCode. The conversation is remembered, so you can refine the room: *move that chair to the corner*, *raise everything 2 blocks*, *put a lamp on the table*.
+4. Agent sends the conversation, the room size and a compact list of the furniture in the room (and of your inventory and the furniture the Builders Club lends in the room, if you allow them) to the model provider you chose. The conversation is remembered, so you can refine the room: *move that chair to the corner*, *raise everything 2 blocks*, *put a lamp on the table*.
 5. You can also ask questions: *how much is that dragon worth?*, *how many plants like this one are for sale now?*. Agent asks the hotel marketplace for the prices and offers of that piece and answers with the data.
 6. The answer is validated: only furniture that exists in the room or in your inventory, inside the room, with no more pieces than you have and with its height. Pieces that cannot be placed are left out and counted. Questions that do not change the layout keep the current plan.
 7. The chat is made of cards: message bubbles, suggestion chips, plan summary (pieces, wired boxes, variables), wired results, marketplace cards with a small sales chart and table, floor preview cards, and copyable plugin command suggestions.

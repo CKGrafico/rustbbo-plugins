@@ -3,7 +3,8 @@ use serde_json::json;
 
 use super::*;
 
-const ENDPOINT: &str = ENDPOINT_GO;
+const ENDPOINT: &str = "https://opencode.ai/inference/go/openai/v1/chat/completions";
+const MODELS: &str = "https://opencode.ai/inference/go/openai/v1/models";
 
 fn response(reply: &str, furni: &[(&str, i32, i32, i32)]) -> String {
     let pieces: Vec<serde_json::Value> = furni
@@ -40,8 +41,8 @@ fn the_window_opens_and_asks_for_a_key() {
     let mut client = Client::with(Agent::default());
     client.command("agent");
     let mut window = client.open(Agent::PANEL);
-    assert!(window.shows("OpenCode API key"));
-    assert!(window.shows("Paste your OpenCode API key"));
+    assert!(window.shows("API key"));
+    assert!(window.shows("Paste your API key"));
 }
 
 #[test]
@@ -49,7 +50,7 @@ fn it_asks_for_the_key_before_spending_anything() {
     let mut client = Client::with(Agent::default());
     client.room_has("sofa_blue");
     let mut window = client.open(Agent::PANEL);
-    assert!(window.shows("Paste your OpenCode API key"));
+    assert!(window.shows("Paste your API key"));
     assert!(client.done().iter().all(|call| !call.starts_with("Web.request")));
 }
 
@@ -81,17 +82,17 @@ fn a_plan_is_shown_with_blueprints_and_copied_as_a_preset() {
 fn models_are_listed_from_the_api_key_and_can_be_refreshed() {
     let mut client = Client::with(Agent { api_key: "test-key".to_owned(), ..Default::default() });
     {
-        let mut window = client.open(Agent::PANEL);
-        window.click("Settings");
+        client.open(Agent::PANEL).click("Settings");
+        let mut window = client.open(Agent::OPTIONS_WINDOW);
         window.click("Refresh models");
     }
-    client.page_replies_json(MODELS_GO, 200, r#"{"data":[{"id":"model-b"},{"id":"model-a"},{"id":"model-b"}]}"#);
+    client.page_replies_json(MODELS, 200, r#"{"data":[{"id":"model-b"},{"id":"model-a"},{"id":"model-b"}]}"#);
     assert_eq!(client.plugin().models, vec!["model-a", "model-b"]);
     {
-        let mut window = client.open(Agent::PANEL);
+        let mut window = client.open(Agent::OPTIONS_WINDOW);
         window.click("Refresh models");
     }
-    client.page_replies_json(MODELS_GO, 200, r#"{"data":[{"id":"model-c"}]}"#);
+    client.page_replies_json(MODELS, 200, r#"{"data":[{"id":"model-c"}]}"#);
     assert_eq!(client.plugin().models, vec!["model-c"]);
 }
 
@@ -450,4 +451,84 @@ fn every_wired_recipe_is_valid() {
         checked += 1;
     }
     assert!(checked >= 11, "expected recipes, found {checked}");
+}
+
+#[test]
+fn the_sent_message_shows_at_once_and_the_field_empties() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "A cosy corner");
+    window.click("Send");
+    assert!(client.plugin().asking);
+    assert!(client.plugin().prompt.is_empty());
+    let mut window = client.open(Agent::PANEL);
+    assert!(window.shows("A cosy corner"));
+    assert!(window.shows("Thinking…"));
+    client.page_replies_json(ENDPOINT, 200, &response("First plan", &[("sofa_blue", 2, 3, 4)]));
+    assert_eq!(client.plugin().turns.len(), 1);
+}
+
+#[test]
+fn chats_are_kept_on_the_left_and_can_be_opened_and_deleted() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "First question");
+    window.click("Send");
+    client.page_replies_json(ENDPOINT, 200, &response("First answer", &[("sofa_blue", 2, 3, 4)]));
+    client.open(Agent::PANEL).click("New chat");
+    assert!(client.plugin().turns.is_empty());
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "Second question");
+    window.click("Send");
+    client.page_replies_json(ENDPOINT, 200, &response("Second answer", &[("sofa_blue", 0, 0, 0)]));
+    assert_eq!(client.plugin().chats.len(), 2);
+    let mut window = client.open(Agent::PANEL);
+    assert!(window.shows("First question"));
+    assert!(window.shows("Second question"));
+    client.open(Agent::PANEL).click("First question");
+    assert_eq!(client.plugin().turns.len(), 1);
+    assert_eq!(client.plugin().turns[0].reply, "First answer");
+    client.open(Agent::PANEL).click("Delete chat");
+    assert_eq!(client.plugin().chats.len(), 1);
+    assert!(client.plugin().turns.is_empty());
+}
+
+#[test]
+fn every_provider_points_to_its_own_endpoint() {
+    assert_eq!(Source::OpenCodeGo.chat_url(), "https://opencode.ai/inference/go/openai/v1/chat/completions");
+    assert_eq!(Source::OpenCodePay.chat_url(), "https://opencode.ai/inference/openai/v1/chat/completions");
+    assert_eq!(Source::Anthropic.chat_url(), "https://api.anthropic.com/v1/messages");
+    assert_eq!(Source::OpenAi.chat_url(), "https://api.openai.com/v1/chat/completions");
+    assert_eq!(Source::OpenRouter.chat_url(), "https://openrouter.ai/api/v1/chat/completions");
+    assert_eq!(Source::Groq.chat_url(), "https://api.groq.com/openai/v1/chat/completions");
+    assert_eq!(Source::Mistral.chat_url(), "https://api.mistral.ai/v1/chat/completions");
+    assert_eq!(Source::DeepSeek.chat_url(), "https://api.deepseek.com/v1/chat/completions");
+    assert_eq!(Source::Gemini.chat_url(), "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    assert_eq!(Source::Ollama.chat_url(), "http://127.0.0.1:11434/v1/chat/completions");
+    assert_eq!(Source::LmStudio.chat_url(), "http://127.0.0.1:1234/v1/chat/completions");
+    assert_eq!(Source::LlamaCpp.chat_url(), "http://127.0.0.1:8080/v1/chat/completions");
+    assert_eq!(Source::ClaudeCode.chat_url(), "http://127.0.0.1:3456/v1/chat/completions");
+    assert!(Source::Ollama.is_local() && !Source::Ollama.needs_key() && Source::OpenAi.needs_key());
+}
+
+#[test]
+fn an_anthropic_answer_is_read_and_shown() {
+    let mut client = Client::with(Agent {
+        api_key: "test-key".to_owned(),
+        source: Source::Anthropic,
+        model: "claude-test".to_owned(),
+        ..Default::default()
+    });
+    client.change_room(|room| {
+        room.width = 6;
+        room.length = 6;
+    });
+    client.room_has("sofa_blue");
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "A cosy corner");
+    window.click("Send");
+    let body = json!({"content": [{"type": "text", "text": "{\"reply\":\"Cosy\",\"furni\":[{\"code\":\"sofa_blue\",\"x\":1,\"y\":1,\"rotation\":0}]}"}]});
+    client.page_replies_json("https://api.anthropic.com/v1/messages", 200, &body.to_string());
+    assert_eq!(client.plugin().answer, "Cosy");
+    assert_eq!(client.plugin().pieces.len(), 1);
 }
