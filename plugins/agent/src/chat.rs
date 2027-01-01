@@ -359,6 +359,9 @@ impl Agent {
                     "Copied. Open Ezbuilder, choose From clipboard, and paste it. Presets reads it from presets.data.",
                 );
             }
+            if !self.saved.is_empty() {
+                ui.alert(Tone::Good, format!("Saved {} in this plugin's folder", self.saved));
+            }
             if !self.pieces.is_empty() {
                 ui.fold("Pieces", |ui| {
                     for (at, piece) in self.pieces.iter().enumerate() {

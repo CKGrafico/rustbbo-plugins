@@ -305,3 +305,22 @@ fn a_floor_plan_is_shown_and_can_open_the_editor() {
     window.click("Open floor editor");
     assert!(client.did(|| Page::FloorEditor.open()));
 }
+
+#[test]
+fn a_preset_requested_as_a_file_is_saved_in_the_plugin_folder() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "Make a corner and save it as corner.json");
+    window.click("Send");
+    client.page_replies_json(
+        ENDPOINT,
+        200,
+        &content_response(json!({
+            "reply": "Saved it.",
+            "furni": [{"code": "sofa_blue", "x": 2, "y": 3, "rotation": 4}],
+            "save": "corner.json"
+        })),
+    );
+    assert_eq!(client.plugin().saved, "corner.json");
+    assert!(client.open(Agent::PANEL).shows("Saved corner.json in this plugin's folder"));
+}

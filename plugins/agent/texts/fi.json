@@ -84,5 +84,7 @@
   "Sold": "Myyty",
   "Wired boxes": "Wired-laatikot",
   "Variables": "Muuttujat",
-  "Marketplace · {}": "Markkinapaikka · {}"
+  "Marketplace · {}": "Markkinapaikka · {}",
+  "Saved {} in this plugin's folder": "Tallennettu {} tämän lisäosan kansioon",
+  "There is no room to save the file": "Tiedoston tallentamiseen ei ole tilaa"
 }

@@ -18,7 +18,7 @@ Made by CKGrafico. Needs Rustbbo with the plugins API and the `inventory`, `clip
 10. **Marketplace**: ask how much a furni is worth, or point at one in the room with the pointer, and Agent shows average, lowest, offers and recent sales as a card.
 11. **Other plugins**: Agent knows the commands of the other Rustbbo plugins and offers them as a copyable command card. It cannot run them itself yet; that needs the proposed interop API documented in the repository.
 12. The plan is shown in the chat and as **blue blueprint furniture in the room**, only for you: you see it before building it. The bot skips/blinks while idle and shows little dots while thinking.
-8. **Copy preset** copies a G-Presets JSON (with heights in `z`). Use **Ezbuilder -> Library -> From clipboard** and paste it, or leave the file in `presets.data` and restart for **Presets**.
+8. **Copy preset** copies a G-Presets JSON (with heights in `z`). Asking to save it (for example "save it as bar.json") writes `bar.json` in this plugin's folder (`agent.data`). Use **Ezbuilder -> Library -> From clipboard** and paste it, or leave the file in `presets.data` and restart for **Presets**.
 
 Agent never moves, uses, places or picks up anything, and never speaks, walks or trades. The builders do that, with their own checks and your rights.
 

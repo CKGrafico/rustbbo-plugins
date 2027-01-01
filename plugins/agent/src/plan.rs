@@ -43,6 +43,7 @@ struct Answer {
     lookup: Option<String>,
     command: Option<CommandInput>,
     floor: Option<FloorInput>,
+    save: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -67,6 +68,7 @@ pub struct Parsed {
     pub wired: Option<Wired>,
     pub command: Option<Suggestion>,
     pub floor: Option<FloorProposal>,
+    pub save: Option<String>,
     pub dropped: usize,
     pub wired_dropped: usize,
 }
@@ -154,6 +156,16 @@ fn parse_floor(input: Option<FloorInput>) -> Option<FloorProposal> {
     Some(FloorProposal { rows, door, door_direction })
 }
 
+fn parse_save(input: Option<String>) -> Option<String> {
+    let name = input?.trim().to_owned();
+    let valid = !name.is_empty()
+        && name.len() <= 48
+        && name.ends_with(".json")
+        && !name.starts_with('.')
+        && name.chars().all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '-' | '_' | '.'));
+    valid.then_some(name)
+}
+
 pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32>) -> Parsed {
     let Some(answer) = json_part(text).and_then(|part| serde_json::from_str::<Answer>(part).ok()) else {
         return Parsed { reply: text.trim().to_owned(), ..Default::default() };
@@ -161,8 +173,9 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
     let reply = answer.reply.trim().to_owned();
     let command = parse_command(answer.command);
     let floor = parse_floor(answer.floor);
+    let save = parse_save(answer.save);
     let Some(given) = answer.furni else {
-        return Parsed { reply, pieces: None, wired: None, command, floor, dropped: 0, wired_dropped: 0 };
+        return Parsed { reply, pieces: None, wired: None, command, floor, save, dropped: 0, wired_dropped: 0 };
     };
     let mut used: BTreeMap<String, i32> = BTreeMap::new();
     let mut pieces = Vec::new();
@@ -203,7 +216,7 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
         }
         None => (None, 0),
     };
-    Parsed { reply, pieces: Some(pieces), wired, command, floor, dropped, wired_dropped }
+    Parsed { reply, pieces: Some(pieces), wired, command, floor, save, dropped, wired_dropped }
 }
 
 fn escaped(text: &str) -> String {
@@ -413,6 +426,16 @@ mod tests {
             r#"{"reply":"x","floor":{"rows":[[0]],"door_direction":-1}}"#,
         ] {
             assert!(parse(bad, 6, 6, &allowed()).floor.is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_preset_file_name_is_checked() {
+        let ok = parse(r#"{"reply":"Saved","save":"my-room.json"}"#, 6, 6, &allowed());
+        assert_eq!(ok.save.as_deref(), Some("my-room.json"));
+        for bad in ["../room.json", "room.txt", ".hidden.json", "a/b.json", "room name.json", ""] {
+            let text = format!(r#"{{"reply":"x","save":"{bad}"}}"#);
+            assert!(parse(&text, 6, 6, &allowed()).save.is_none(), "{bad}");
         }
     }
 

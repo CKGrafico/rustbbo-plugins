@@ -84,5 +84,7 @@
   "Sold": "Verkocht",
   "Wired boxes": "Wired-dozen",
   "Variables": "Variabelen",
-  "Marketplace · {}": "Marktplaats · {}"
+  "Marketplace · {}": "Marktplaats · {}",
+  "Saved {} in this plugin's folder": "{} opgeslagen in de map van deze plugin",
+  "There is no room to save the file": "Er is geen ruimte om het bestand op te slaan"
 }

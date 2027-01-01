@@ -170,6 +170,8 @@ struct Agent {
     #[skip]
     floor_previewed: bool,
     #[skip]
+    saved: String,
+    #[skip]
     market: Option<MarketCard>,
     #[skip]
     dropped: usize,
@@ -254,6 +256,7 @@ impl Agent {
         self.command_copied = false;
         self.floor = None;
         self.floor_previewed = false;
+        self.saved.clear();
         self.market = None;
         self.dropped = 0;
         self.wired_dropped = 0;
@@ -311,6 +314,7 @@ impl Agent {
         self.market = None;
         self.suggestion = None;
         self.command_copied = false;
+        self.saved.clear();
         self.width = snapshot.width;
         self.length = snapshot.length;
         self.allowed = snapshot.allowed.clone();
@@ -441,6 +445,16 @@ impl Agent {
                 self.show();
             } else {
                 self.hide();
+            }
+        }
+        if let Some(name) = parsed.save.clone()
+            && !self.pieces.is_empty()
+        {
+            let json = plan::preset_json(&self.pieces, &self.wired);
+            if Storage.write_bytes(&name, json.as_bytes()) {
+                self.saved = name;
+            } else {
+                self.error = "There is no room to save the file".to_owned();
             }
         }
         self.waiting = None;

@@ -84,5 +84,7 @@
   "Sold": "Satıldı",
   "Wired boxes": "Wired kutuları",
   "Variables": "Değişkenler",
-  "Marketplace · {}": "Pazar yeri · {}"
+  "Marketplace · {}": "Pazar yeri · {}",
+  "Saved {} in this plugin's folder": "{} bu eklentinin klasörüne kaydedildi",
+  "There is no room to save the file": "Dosyayı kaydetmek için yer yok"
 }

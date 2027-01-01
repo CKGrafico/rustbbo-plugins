@@ -84,5 +84,7 @@
   "Sold": "Vendidos",
   "Wired boxes": "Cajas wired",
   "Variables": "Variables",
-  "Marketplace · {}": "Mercadillo · {}"
+  "Marketplace · {}": "Mercadillo · {}",
+  "Saved {} in this plugin's folder": "Guardado {} en la carpeta de este plugin",
+  "There is no room to save the file": "No hay espacio para guardar el archivo"
 }
