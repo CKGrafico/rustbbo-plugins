@@ -86,5 +86,14 @@
   "Variables": "Variabelen",
   "Marketplace · {}": "Marktplaats · {}",
   "Saved {} in this plugin's folder": "{} opgeslagen in de map van deze plugin",
-  "There is no room to save the file": "Er is geen ruimte om het bestand op te slaan"
+  "There is no room to save the file": "Er is geen ruimte om het bestand op te slaan",
+  "Open in shop": "Openen in de winkel",
+  "Shop · {}": "Winkel · {}",
+  "Room value": "Waarde van de kamer",
+  "Asking the marketplace…": "Marktplaats vragen…",
+  "Estimated total: {} credits": "Geschat totaal: {} credits",
+  "Priced {} of {} kinds": "{} van {} soorten met prijs",
+  "Furni": "Meubel",
+  "Count": "Aantal",
+  "Total": "Totaal"
 }

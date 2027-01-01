@@ -44,6 +44,8 @@ struct Answer {
     command: Option<CommandInput>,
     floor: Option<FloorInput>,
     save: Option<String>,
+    shop: Option<String>,
+    room_value: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -69,6 +71,8 @@ pub struct Parsed {
     pub command: Option<Suggestion>,
     pub floor: Option<FloorProposal>,
     pub save: Option<String>,
+    pub shop: Option<String>,
+    pub room_value: bool,
     pub dropped: usize,
     pub wired_dropped: usize,
 }
@@ -156,6 +160,14 @@ fn parse_floor(input: Option<FloorInput>) -> Option<FloorProposal> {
     Some(FloorProposal { rows, door, door_direction })
 }
 
+fn parse_shop(input: Option<String>) -> Option<String> {
+    let code = input?.trim().to_owned();
+    let valid = !code.is_empty()
+        && code.len() <= 64
+        && code.chars().all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-' | '*'));
+    valid.then_some(code)
+}
+
 fn parse_save(input: Option<String>) -> Option<String> {
     let name = input?.trim().to_owned();
     let valid = !name.is_empty()
@@ -174,8 +186,10 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
     let command = parse_command(answer.command);
     let floor = parse_floor(answer.floor);
     let save = parse_save(answer.save);
+    let shop = parse_shop(answer.shop);
+    let room_value = answer.room_value.unwrap_or(false);
     let Some(given) = answer.furni else {
-        return Parsed { reply, pieces: None, wired: None, command, floor, save, dropped: 0, wired_dropped: 0 };
+        return Parsed { reply, pieces: None, wired: None, command, floor, save, shop, room_value, dropped: 0, wired_dropped: 0 };
     };
     let mut used: BTreeMap<String, i32> = BTreeMap::new();
     let mut pieces = Vec::new();
@@ -216,7 +230,7 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
         }
         None => (None, 0),
     };
-    Parsed { reply, pieces: Some(pieces), wired, command, floor, save, dropped, wired_dropped }
+    Parsed { reply, pieces: Some(pieces), wired, command, floor, save, shop, room_value, dropped, wired_dropped }
 }
 
 fn escaped(text: &str) -> String {
@@ -437,6 +451,18 @@ mod tests {
             let text = format!(r#"{{"reply":"x","save":"{bad}"}}"#);
             assert!(parse(&text, 6, 6, &allowed()).save.is_none(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_shop_lookup_and_a_room_value_request_are_read() {
+        let shop = parse(r#"{"reply":"In the shop","shop":"rare_dragonlamp*1"}"#, 6, 6, &allowed());
+        assert_eq!(shop.shop.as_deref(), Some("rare_dragonlamp*1"));
+        let bad = parse(r#"{"reply":"x","shop":"../x"}"#, 6, 6, &allowed());
+        assert!(bad.shop.is_none());
+        let value = parse(r#"{"reply":"Checking","room_value":true}"#, 6, 6, &allowed());
+        assert!(value.room_value);
+        let plain = parse(r#"{"reply":"x"}"#, 6, 6, &allowed());
+        assert!(!plain.room_value);
     }
 
     #[test]

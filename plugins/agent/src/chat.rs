@@ -25,8 +25,10 @@ impl Agent {
         }
         self.draw_conversation(ui);
         self.draw_command_card(ui);
+        self.draw_shop_card(ui);
         self.draw_floor_card(ui);
         self.draw_market_card(ui);
+        self.draw_value_card(ui);
         self.draw_plan_card(ui);
         self.draw_composer(ui);
         ui.text("Agent only plans; Ezbuilder or Presets builds it.").small();
@@ -227,6 +229,62 @@ impl Agent {
             Clipboard.write(suggestion.run.clone());
             self.command_copied = true;
         }
+    }
+
+    fn draw_shop_card(&mut self, ui: &mut Ui) {
+        let Some(code) = self.shop.clone() else {
+            return;
+        };
+        let mut open = false;
+        ui.boxed(|ui| {
+            ui.text(format!("Shop · {}", code)).bold();
+            if ui.button("Open in shop").clicked() {
+                open = true;
+            }
+        })
+        .color(CARD_BG)
+        .border(CARD_BORDER)
+        .round(10)
+        .padding(8);
+        if open {
+            Shop.open_furni(code);
+        }
+    }
+
+    fn draw_value_card(&mut self, ui: &mut Ui) {
+        let Some(report) = self.value_report.clone() else {
+            return;
+        };
+        let mut rows: Vec<(String, i32, i32, i32)> = Vec::new();
+        let mut total = 0i32;
+        for item in &report.items {
+            if let Some(&(average, _lowest, _offers)) = report.prices.get(&item.code) {
+                let line = average * item.count;
+                total += line;
+                rows.push((item.name.clone(), item.count, average, line));
+            }
+        }
+        ui.boxed(|ui| {
+            ui.text("Room value").bold();
+            if rows.is_empty() {
+                ui.text("Asking the marketplace…").small();
+            } else {
+                ui.text(format!("Estimated total: {} credits", total)).bold();
+                ui.text(format!("Priced {} of {} kinds", rows.len(), report.items.len())).small();
+                let table_rows = rows.clone();
+                ui.table(&table_rows, |table| {
+                    table.column("Furni", |row| row.0.clone());
+                    table.column("Count", |row| row.1);
+                    table.column("Average", |row| row.2);
+                    table.column("Total", |row| row.3);
+                })
+                .height(110);
+            }
+        })
+        .color(CARD_BG)
+        .border(CARD_BORDER)
+        .round(10)
+        .padding(8);
     }
 
     fn draw_floor_card(&mut self, ui: &mut Ui) {

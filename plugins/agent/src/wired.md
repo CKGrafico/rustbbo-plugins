@@ -91,6 +91,16 @@ Variables (declare with a variable box; give it a non-empty config name, max 40 
 - `wf_var_context` — options [has_value 0|1]; config: variable name. Exists only during one execution.
 Declare every variable you use with one variable box. You may omit `variables_map`; write the variable name in `variableIds` and it is mapped automatically (a `variables_map` is generated). Put variable boxes on their own tile or in a stack.
 
+## Designing wired: process and checklist
+
+1. Decide the trigger(s): what the player does (click a furni, click a user, say a phrase, enter the room, timer) or a signal.
+2. Choose the conditions that must be true before acting; remember conditions run before the effects of the same stack.
+3. Choose the effects, their targets (items keys and sources) and delays (half-seconds).
+4. Use variables when the room must remember something (score, turn, state); declare each variable with one variable box and write its name in variableIds.
+5. Place the logic boxes of one stack on the same tile with z 0, 0.01, 0.02... in a hidden corner or behind the room, never in walkways; put each box's piece in "furni" with a unique "key".
+6. Before sending the JSON check: every class is supported and spelled exactly; every "box" and "items" key exists in "furni"; options length and values match the class table; variables are declared and referenced; each stack has a trigger; counts of each wired box respect the available list.
+7. Describe clearly what the wired does and what the player must select/click. If the request needs a class or game template not supported yet, say what is possible with the supported classes instead of inventing configs.
+
 ## Recipes
 
 Click a button to switch its lamp:

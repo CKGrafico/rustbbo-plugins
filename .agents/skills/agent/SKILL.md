@@ -13,7 +13,14 @@ Agent is the Rustbbo plugin at `plugins/agent/`. It is written in Rust (WASM) wi
 - `src/lib.rs` — plugin struct, events, commands (`:agent`, `:agent-ask <words>`, toolbar icon), window, API calls to OpenCode, marketplace lookup, animations.
 - `src/room.rs` — snapshot: room pieces, inventory, Builders Club lent furniture, allowed counts.
 - `src/prompt.rs` — OpenCode request/response/error types and user message.
-- `src/guide.md` — the system prompt sent to the model (the real skill of the AI).
+- `src/guide.md` — output contract and general rules sent to the model.
+- `src/design.md` — room design playbook: process, archetypes, composition and follow-up rules.
+- `src/furni.md` — furniture knowledge rules (no invented history/rarity, colours/materials).
+- `src/market.md` — marketplace and shop rules (lookup, reading prices, room value, where to buy).
+- `src/wired.md` — wired catalogue, supported classes, recipes and design checklist.
+- `src/plugins.md` — other plugins catalogue and command suggestion rules.
+- `docs/agent-evals.md` (repo) — quality scenarios to check in demo before/after changing the skills.
+- `docs/agent-master-plan.md` (repo) — full roadmap and proposals.
 - `src/plan.rs` — parser and validator of the model JSON, G-Presets output.
 - `src/tests.rs` — tests with `plugins::testing::Client`.
 - `texts/*.json` — es, pt, de, fr, it, nl, fi, tr (English is the source text in code).
@@ -23,7 +30,7 @@ Agent is the Rustbbo plugin at `plugins/agent/`. It is written in Rust (WASM) wi
 
 ## Rules of this plugin
 
-- Never invent behaviour or data. Wired configuration strings/pricing come from the hotel or real templates, never from guesses.
+- Never invent behaviour or data: no invented prices, history, rarity, wired configs or plugin actions. Quality comes from the skill files: improve those (and check with docs/agent-evals.md) instead of hardcoding cases.
 - The user-facing term for the preview is **blueprints**, never "ghosts".
 - Default bot: Circle, Mint. Shapes: Circle, Squircle, Pebble, Hexagon. Colours: Mint, Sky, Cobalt, Lilac, Bubblegum, Cherry, Honey, Lime (botijo palette with gradients).
 - Permissions stay minimal: `web` (host opencode.ai, GET+POST, Authorization + x-opencode-session), `inventory`, `clipboard`, `shop`. Never speak/walk/furni/automation.

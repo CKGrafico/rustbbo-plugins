@@ -3,6 +3,9 @@ use serde::{Deserialize, Serialize};
 use crate::room::Snapshot;
 
 const GUIDE: &str = include_str!("guide.md");
+const DESIGN: &str = include_str!("design.md");
+const FURNI: &str = include_str!("furni.md");
+const MARKET: &str = include_str!("market.md");
 const WIRED: &str = include_str!("wired.md");
 const PLUGINS: &str = include_str!("plugins.md");
 
@@ -125,7 +128,10 @@ pub fn user_content(words: &str, snapshot: &Snapshot) -> String {
 
 pub fn request(model: &str, history: &[Message], content: String) -> ChatRequest {
     let mut messages = Vec::with_capacity(history.len() + 2);
-    messages.push(Message { role: "system".to_owned(), content: format!("{GUIDE}\n\n{WIRED}\n\n{PLUGINS}") });
+    messages.push(Message {
+        role: "system".to_owned(),
+        content: format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{MARKET}\n\n{WIRED}\n\n{PLUGINS}"),
+    });
     messages.extend(history.iter().cloned());
     messages.push(Message { role: "user".to_owned(), content });
     ChatRequest { model: model.trim().to_owned(), reasoning_effort: "low".to_owned(), messages }

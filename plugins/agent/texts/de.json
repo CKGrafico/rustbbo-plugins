@@ -86,5 +86,14 @@
   "Variables": "Variablen",
   "Marketplace · {}": "Marktplatz · {}",
   "Saved {} in this plugin's folder": "{} im Ordner dieses Plugins gespeichert",
-  "There is no room to save the file": "Es ist kein Platz, um die Datei zu speichern"
+  "There is no room to save the file": "Es ist kein Platz, um die Datei zu speichern",
+  "Open in shop": "Im Shop öffnen",
+  "Shop · {}": "Shop · {}",
+  "Room value": "Raumwert",
+  "Asking the marketplace…": "Marktplatz wird gefragt…",
+  "Estimated total: {} credits": "Geschätzter Wert: {} Credits",
+  "Priced {} of {} kinds": "{} von {} Arten mit Preis",
+  "Furni": "Möbel",
+  "Count": "Anzahl",
+  "Total": "Gesamt"
 }

@@ -159,11 +159,11 @@ Tarjeta "comando sugerido" + Copiar comando. Sin ejecutar.
 ### F3 — Capacidades propias: mercado + suelo + diseño ✅ HECHO
 Mercado (media/mín/ofertas/días, gráfico, tabla, puntero), suelo (preview+confirmar), wired, export/guardar JSON.
 
-### F4 — Insights de sala e inventario 🟡 EN CURSO
+### F4 — Insights de sala e inventario ✅ HECHO
 Describir sala, sugerencias de inventario, dónde conseguirlo (`Shop.open_furni`), "cuánto vale mi sala".
-DoD: demo: "¿dónde consigo el Dragón?" abre el catálogo; "¿qué puedo montar con mi inventario?" da un plan.
+DoD: demo: "¿dónde consigo el Dragón?" abre el catálogo; "¿qué puedo montar con mi inventario?" da un plan. Implementado: `shop` + botón Open in shop, `room_value` + tarjeta de valoración con tabla, guías de inventario/sala.
 
-### F5 — Datasets de conocimiento con fuentes ⬜
+### F5 — Skills y datasets de conocimiento 🟡 EN CURSO (skills de diseño/muebles/mercado/wired + evals hechos; falta dataset histórico citado)
 `furni.md` curado (iconos de Habbo, raros, campañas) con fuente por ficha; se incluye en el prompt.
 DoD: "historia del Dragón" responde solo si está en el dataset; si no, lo dice y sugiere tienda/mercado.
 

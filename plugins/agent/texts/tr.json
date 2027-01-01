@@ -86,5 +86,14 @@
   "Variables": "Değişkenler",
   "Marketplace · {}": "Pazar yeri · {}",
   "Saved {} in this plugin's folder": "{} bu eklentinin klasörüne kaydedildi",
-  "There is no room to save the file": "Dosyayı kaydetmek için yer yok"
+  "There is no room to save the file": "Dosyayı kaydetmek için yer yok",
+  "Open in shop": "Dükkanda aç",
+  "Shop · {}": "Dükkan · {}",
+  "Room value": "Oda değeri",
+  "Asking the marketplace…": "Pazar yeri soruluyor…",
+  "Estimated total: {} credits": "Tahmini toplam: {} kredi",
+  "Priced {} of {} kinds": "{} / {} tür fiyatlandı",
+  "Furni": "Mobilya",
+  "Count": "Adet",
+  "Total": "Toplam"
 }

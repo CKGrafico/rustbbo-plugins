@@ -127,6 +127,21 @@ struct MarketCard {
     days: Vec<(i32, i32, i32)>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq)]
+struct ValueItem {
+    code: String,
+    name: String,
+    count: i32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+struct ValueReport {
+    items: Vec<ValueItem>,
+    prices: BTreeMap<String, (i32, i32, i32)>,
+    done: bool,
+    tick: u32,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Turn {
     ask: String,
@@ -171,6 +186,12 @@ struct Agent {
     floor_previewed: bool,
     #[skip]
     saved: String,
+    #[skip]
+    shop: Option<String>,
+    #[skip]
+    value_report: Option<ValueReport>,
+    #[skip]
+    value_tick: u32,
     #[skip]
     market: Option<MarketCard>,
     #[skip]
@@ -257,6 +278,8 @@ impl Agent {
         self.floor = None;
         self.floor_previewed = false;
         self.saved.clear();
+        self.shop = None;
+        self.value_report = None;
         self.market = None;
         self.dropped = 0;
         self.wired_dropped = 0;
@@ -315,6 +338,8 @@ impl Agent {
         self.suggestion = None;
         self.command_copied = false;
         self.saved.clear();
+        self.shop = None;
+        self.value_report = None;
         self.width = snapshot.width;
         self.length = snapshot.length;
         self.allowed = snapshot.allowed.clone();
@@ -418,6 +443,8 @@ impl Agent {
             && parsed.wired.as_ref().is_none_or(|wired| wired.is_empty())
             && parsed.command.is_none()
             && parsed.floor.is_none()
+            && parsed.shop.is_none()
+            && !parsed.room_value
         {
             self.error = "The answer was empty".to_owned();
             self.asked.clear();
@@ -429,6 +456,7 @@ impl Agent {
         self.answer = parsed.reply.clone();
         self.suggestion = parsed.command;
         self.command_copied = false;
+        self.shop = parsed.shop.clone();
         if let Some(floor) = parsed.floor {
             self.floor = Some(floor);
             self.floor_previewed = false;
@@ -446,6 +474,9 @@ impl Agent {
             } else {
                 self.hide();
             }
+        }
+        if parsed.room_value {
+            self.start_room_value();
         }
         if let Some(name) = parsed.save.clone()
             && !self.pieces.is_empty()
@@ -523,6 +554,41 @@ impl Agent {
             list.insert(0, current);
         }
         list
+    }
+
+    fn start_room_value(&mut self) {
+        let mut counts: BTreeMap<String, (String, i32)> = BTreeMap::new();
+        for furni in Furniture.all() {
+            if furni.class.on_wall || furni.class.code.starts_with("wf_") {
+                continue;
+            }
+            let entry = counts.entry(furni.class.code.clone()).or_insert_with(|| (furni.class.name.clone(), 0));
+            entry.1 += 1;
+        }
+        let mut items: Vec<ValueItem> = counts
+            .into_iter()
+            .map(|(code, (name, count))| ValueItem { code, name, count })
+            .collect();
+        items.sort_by(|left, right| right.count.cmp(&left.count).then_with(|| left.name.cmp(&right.name)));
+        items.truncate(10);
+        if items.is_empty() {
+            return;
+        }
+        self.value_tick = self.value_tick.wrapping_add(1);
+        let tick = self.value_tick;
+        let codes: Vec<String> = items.iter().map(|item| item.code.clone()).collect();
+        self.value_report = Some(ValueReport { items, prices: BTreeMap::new(), done: false, tick });
+        for code in &codes {
+            Market.ask_prices(code.as_str());
+        }
+        Clock.after(Duration::from_secs(20), move |plugin: &mut Self| {
+            if let Some(report) = plugin.value_report.as_mut()
+                && report.tick == tick
+                && !report.done
+            {
+                report.done = true;
+            }
+        });
     }
 
     fn copy(&mut self) {
@@ -722,6 +788,17 @@ impl Events for Agent {
     }
 
     fn market_prices(&mut self, prices: &MarketPrices) {
+        if let Some(report) = self.value_report.as_mut()
+            && !report.done
+            && report.items.iter().any(|item| item.code == prices.class)
+        {
+            report.prices.insert(prices.class.clone(), (prices.average, prices.lowest, prices.offers));
+            let all = report.items.iter().all(|item| report.prices.contains_key(&item.code));
+            if all {
+                report.done = true;
+            }
+            return;
+        }
         let Some(item) = self.waiting.take() else {
             return;
         };

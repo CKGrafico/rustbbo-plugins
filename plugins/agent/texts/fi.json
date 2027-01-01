@@ -86,5 +86,14 @@
   "Variables": "Muuttujat",
   "Marketplace · {}": "Markkinapaikka · {}",
   "Saved {} in this plugin's folder": "Tallennettu {} tämän lisäosan kansioon",
-  "There is no room to save the file": "Tiedoston tallentamiseen ei ole tilaa"
+  "There is no room to save the file": "Tiedoston tallentamiseen ei ole tilaa",
+  "Open in shop": "Avaa kaupassa",
+  "Shop · {}": "Kauppa · {}",
+  "Room value": "Huoneen arvo",
+  "Asking the marketplace…": "Kysytään markkinapaikalta…",
+  "Estimated total: {} credits": "Arvioitu summa: {} krediittiä",
+  "Priced {} of {} kinds": "{} / {} tyyppiä hinnoiteltu",
+  "Furni": "Kaluste",
+  "Count": "Määrä",
+  "Total": "Yhteensä"
 }

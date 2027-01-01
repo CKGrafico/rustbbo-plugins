@@ -324,3 +324,51 @@ fn a_preset_requested_as_a_file_is_saved_in_the_plugin_folder() {
     assert_eq!(client.plugin().saved, "corner.json");
     assert!(client.open(Agent::PANEL).shows("Saved corner.json in this plugin's folder"));
 }
+
+#[test]
+fn a_shop_lookup_shows_a_button_and_opens_the_shop() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "Where can I buy a throne?");
+    window.click("Send");
+    client.page_replies_json(
+        ENDPOINT,
+        200,
+        &content_response(json!({"reply": "It is sold in the shop.", "shop": "throne"})),
+    );
+    assert_eq!(client.plugin().shop.as_deref(), Some("throne"));
+    client.when(|| Shop.open_furni("throne"), true);
+    let mut window = client.open(Agent::PANEL);
+    assert!(window.shows("Shop · throne"));
+    assert!(window.shows("Open in shop"));
+    window.click("Open in shop");
+}
+
+#[test]
+fn a_room_value_request_prices_the_room_furniture() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "How much is my room worth?");
+    window.click("Send");
+    client.page_replies_json(
+        ENDPOINT,
+        200,
+        &content_response(json!({"reply": "Checking the marketplace prices.", "room_value": true})),
+    );
+    {
+        let report = client.plugin().value_report.as_ref().expect("a value report");
+        assert!(report.items.iter().any(|item| item.code == "sofa_blue"));
+    }
+    client.happens(MarketPrices {
+        name: "Blue sofa".to_owned(),
+        class: "sofa_blue".to_owned(),
+        average: 120,
+        lowest: 99,
+        offers: 3,
+        days: Vec::new(),
+    });
+    assert!(client.plugin().value_report.as_ref().is_some_and(|report| report.done));
+    let mut window = client.open(Agent::PANEL);
+    assert!(window.shows("Room value"));
+    assert!(window.shows("Estimated total: 120 credits"));
+}
