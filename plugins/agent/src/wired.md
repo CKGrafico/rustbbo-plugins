@@ -112,24 +112,52 @@ Declare every variable you use with one variable box. You may omit `variables_ma
 
 ## Designing wired: process and checklist
 
-1. Decide the trigger(s): what the player does (click a furni, click a user, say a phrase, enter the room, timer) or a signal.
-2. Choose the conditions that must be true before acting; remember conditions run before the effects of the same stack.
-3. Choose the effects, their targets (items keys and sources) and delays (half-seconds). For each effect and condition, be explicit about which users or furniture it acts on.
-4. Use variables when the room must remember something (score, turn, state); declare each variable with one variable box and write its name in variableIds.
-5. Place the logic boxes of one stack on the same tile with z 0, 0.01, 0.02... in a hidden corner or behind the room, never in walkways; put each box's piece in "furni" with a unique "key".
-6. Before sending the JSON check: every class is supported and spelled exactly; every "box" and "items" key exists in "furni"; options length and values match the class table; variables are declared and referenced; each stack has exactly one trigger; effects that must run in order have distinct heights or `wf_xtra_exec_in_order`; counts of each wired box respect the available list.
-7. Describe clearly what the wired does and what the player must select/click. If the request needs a class or game template not supported yet, say what is possible with the supported classes instead of inventing configs.
+1. **Start from the player's experience.** Write one sentence for what the player does and what they see: "press the button, the lamp turns on", "say the password, the door opens", "each player presses a buzzer, red team gets a point". If the request is a complex game, list its states and the rule for moving between them.
+2. **Choose the trigger(s).** What starts the logic: clicking a furni, clicking a tile, clicking a user, saying a phrase, entering or leaving the room, a timer, or a received signal. Prefer one clear trigger per stack. Give the player a visible object to click or a clear message explaining what to do.
+3. **Choose conditions and gates.** Conditions run before the effects of the same stack. Use them to filter the trigger: right team, right direction, enough time passed, variable has the expected value, furniture is the expected type, enough selected users/furniture. Set the default source deliberately (0 = trigger user/furni, 100 = picked item, 200 = selector, 201 = signal). Remember quantifier 0 means all selected targets match, 1 means any target matches.
+4. **Choose the effects and their targets.** Use items keys and sources for furniture and users; use a selector when one trigger must affect several targets. Set delays in half-seconds only when the player should see a sequence. Make feedback obvious: toggle a visible state, show a message, update a score or variable.
+5. **Use variables for memory.** Declare each variable once with a variable box and use its name in variableIds. Choose the right scope: room, user, furni or context. Initialise or clear it when the game starts or resets. Remember variables can be assigned, added, subtracted, compared and tested for presence.
+6. **Lay out the stacks.** Boxes on the same tile form one stack: the trigger runs every box on its tile. Put the trigger, conditions, selectors, effects and addons of one stack on the same tile with z 0, 0.01, 0.02... Put logic stacks out of the way (back corner, behind a stage, inside a closed service area), never in walkways, on the door tile or where the player must click/interact. Use a dedicated hidden column for many stacks.
+7. **Make it recoverable.** Every interactive system needs a way back: a reset button, a variable reset, a timer reset or a natural end state. Avoid soft-locks; do not freeze a player permanently (there is no unfreeze box in the supported list), do not trap the only path with a moved furni or closed door without an alternate exit, and provide a reset when a score or round can be repeated.
+8. **Validate before sending.** Every class is supported and spelled exactly; every box and items key exists in "furni"; options length and values match the class table; variables are declared and referenced with the right target; each stack has exactly one trigger; effects that must run in order have distinct heights or `wf_xtra_exec_in_order`; counts of each box respect the available list; all wiring pieces have unique keys and sit on the same tile as their stack.
+9. **Describe it briefly.** Tell the player what the wired does, what to click or say and what feedback to expect. If the request needs a class or game mechanic not in the supported list, say what is possible with the supported classes instead of inventing configs.
+
+## Wiring patterns
+
+- **Gate.** Trigger + condition + effect on one tile. Use a condition before every effect that should only run for the right team, direction, time window or variable value. Example: only red-team members score.
+- **Toggle / switch.** Trigger + `wf_act_toggle_state` on a lamp, door or machine. Toggling is visible and reversible; pair it with a message or state if the player needs confirmation.
+- **Counter and threshold.** Declare a room or user variable with a variable box, add/subtract on the trigger, and compare it with a condition. Remember conditions run before the effects of the same stack: either compare the value before adding (for "when it already reaches N") or compare after increment in a second stack/trigger. Decide what happens at the maximum and how to reset the counter.
+- **Cooldown / rate limit.** Condition `wf_cnd_time_more_than` + `wf_act_reset_timers` + the effect; the reset effect restarts the timer only when the gate passes. Use a reasonable half-second value and tell the player if they must wait.
+- **Password / phrase lock.** `wf_trg_says_something` with the exact phrase option and a message or door toggle effect. Prefer exact match for passwords; use contains for keywords. Hide or clear the phrase if the room is public (the trigger option can hide the message).
+- **Team or buzzer scoring.** `wf_trg_click_furni` or `wf_trg_click_user` + `wf_cnd_actor_in_team` + `wf_act_give_score`. Repeat the same stack per team/colour with different team option and target; keep score displays or messages clear.
+- **Selector fan-out.** A selector (`wf_slc_furni_picks`) produces a set; effects and conditions read it through source 200. Use it when one trigger switches several lamps, checks several users or applies the same effect to a chosen group. A selector is only useful in the same stack as the consumer.
+- **Delayed sequence.** Give effects different `delay` values (half-seconds) or different z heights. When order matters inside one execution, add `wf_xtra_exec_in_order`. Do not rely on two effects at the same z order.
+- **Cyclic output.** `wf_xtra_unseen` runs one unplayed effect of the stack per execution, cycling through the effects. Use it for simple prize wheels, rotating tips or alternating messages; do not treat it as a fair random number generator.
+- **Room state flag.** A room variable can remember whether a door, round or event is active. Set it on one trigger, test it on another stack with `wf_cnd_var_val_match`, and reset it at round end. Prefer room scope for shared state, user scope for personal scores and context scope for value that exists only during one execution.
+- **Movement and doors.** Use `wf_act_toggle_state` for doors/states and `wf_act_move_rotate` for moving pieces or rotating users/furniture. Check that the move does not block the door, stairs or fire exit. Freeze is only for temporary round effects because leaving the room is the only unfreeze.
+
+## Debugging checklist (before sending JSON)
+
+- **Nothing happens:** trigger and effect are not on the same tile, or the box is not in the right stack; trigger items do not match the clicked object; a condition is false; a referenced item/box key is missing.
+- **Everything reacts at once:** the effect has no selector or the wrong source. Check source 0 vs 100 vs 200 vs 201 and put the selector in the same stack.
+- **It fires at the wrong time:** the trigger is wrong (click vs use vs state change), the condition quantifier is 0 where 1 is needed (or the opposite), or the condition tests the wrong variable scope (room, user, furni, context).
+- **It fires repeatedly or cannot be used again:** a periodic trigger is shorter than intended, a timer was not reset, a stack has two triggers on one tile, or the condition never becomes true/false again. Add a cooldown or reset.
+- **Effects run in the wrong order:** they share the same z or no `wf_xtra_exec_in_order` addon is present; give them ordered z heights or delay.
+- **Variables reset or never match:** the variable box is missing, the wrong target (0 furniture, 1 user, -10 global, -20 context) is used, the variable scope is too short (context), or the name differs from variableIds.
+- **The room gets stuck:** a door/state is not reversible, a furni blocks the path, a freeze cannot be undone, or a counter has no reset. Add a reset trigger or make the effect reversible before sending.
 
 ## Common mistakes (avoid them)
 
 - Referencing an `items` key that is not in "furni" — the box is dropped.
 - Using a variable (`variableIds`) without declaring it with a variable box — dropped.
 - Wrong `options` length or value — dropped.
-- Placing the trigger and its effects on different tiles — they become separate stacks and never connect.
+- Putting the trigger and its effects on different tiles — they become separate stacks and never connect.
 - A stack with no trigger never runs.
-- Two effects that must run one after the other at the same `z` — the order is not guaranteed; use distinct heights or `wf_xtra_exec_in_order`.
 - Using a class that is not in the supported list — dropped.
+- Two effects that must run one after the other at the same `z` — the order is not guaranteed; use distinct heights or `wf_xtra_exec_in_order`.
 - Inventing a furniture code — codes come from the room, inventory, Builders Club or the wired list, never guessed.
+- Wiring left on the door tile, in a walkway or on top of a clickable prop — keep logic stacks hidden and out of the way.
+- A loop with no reset or a freeze that can never end — add a way back.
 
 ## Recipes
 
@@ -270,6 +298,24 @@ Click a chair to slide it one tile north:
 ],"wired":{
   "triggers":[{"box":"click","items":["clicker"]}],
   "effects":[{"box":"slide","options":[4,0],"items":["chair"]}]
+}}
+```
+
+Cycle one of two messages per button press with the cyclic addon:
+```json
+{"furni":[
+  {"key":"btn","code":"wf_trg_click_furni","x":0,"y":5,"z":0,"rotation":0},
+  {"key":"one","code":"wf_act_show_message","x":0,"y":5,"z":0.01,"rotation":0},
+  {"key":"two","code":"wf_act_show_message","x":0,"y":5,"z":0.02,"rotation":0},
+  {"key":"cycle","code":"wf_xtra_unseen","x":0,"y":5,"z":0.03,"rotation":0},
+  {"key":"button","code":"button_furni","x":3,"y":3,"z":0,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"btn","items":["button"]}],
+  "effects":[
+    {"box":"one","options":[0,34,0],"config":"First"},
+    {"box":"two","options":[0,34,0],"config":"Second"}
+  ],
+  "addons":[{"box":"cycle","options":[]}]
 }}
 ```
 

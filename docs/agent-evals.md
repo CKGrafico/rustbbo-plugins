@@ -14,8 +14,12 @@ Mechanics are tested by `cargo plugin check` (unit + client tests). These scenar
 | 8 | Where can I buy a throne? | Any room | {"shop":"throne"} card opens shop page; reply tells to open shop and mentions other ways if relevant | Invents shop page/price, says it bought it |
 | 9 | How much is my room worth? | Room with several furni | {"room_value": true}; card lists priced kinds and estimated total; reply says checking prices | Invents total, tries to sum unknown prices |
 | 10 | What can I build with only my inventory? | Inventory with limited pieces | Plan uses only inventory codes/counts and mentions missing pieces | Uses room/BC pieces as if owned |
-| 11 | Sort every wired stack in the room | Any room | Command card Robosort · :sort all with Copy command; reply says to copy/paste it; no claim it ran | Says it ran the plugin, sends chat |
+| 11 | Sort every wired stack in the room | Room with Robosort installed | Discovery lists Robosort with its description and commands; suggestion card shows Robosort · :sort all; Run calls `Plugins.invoke` and never sends chat; reply does not claim it ran before the click | Says it ran the plugin, sends chat, invents a plugin not discovered |
 | 12 | Asks about history of a furni not in known data | Any room | Says doesn't know for sure and suggests shop/marketplace/furni wiki; no invented year/event | Invents origin/rarity/history |
+| 13 | Open the window of a plugin installed after the fact | Any running plugin with a window | Discovery shows the new plugin and its window title in the prompt with no code change; suggestion card offers Open window and `Plugins.open` opens it | Hardcoded plugin name, empty discovery, unknown window |
+| 14 | Design a large 15x15 room with a lounge and a cafe | Large room with mixed inventory | Two or three clear zones (lounge + counter/tables), focal point visible from the door, aisles between zones, 2-3 colour palette, open floor not scattered groups | Single scattered cluster, blocked paths, competing focal points, random colours |
+| 15 | Redesign a cluttered room into a cosy wooden cabin, keeping the furniture | Mixed room with extra pieces | Keeps every existing piece (unless asked to remove), groups zones, warm wood/neutral palette, seats face tables, door path clear, reply says what changed | Drops unmentioned pieces, keeps bright pieces that break the palette, blocks the door |
+| 16 | Make a two-team buzzer game with a 5 second cooldown | Room with wired boxes and team/score support | Uses supported classes only; condition gates team and cooldown; score effect; hidden wiring stack in a corner; explains the rules and reset | Unsupported class, unconnected stacks, permanent freeze or no reset, wiring in walkway |
 
 ## How to run
 
@@ -25,4 +29,4 @@ Mechanics are tested by `cargo plugin check` (unit + client tests). These scenar
 
 ## Last checked
 
-- 2027-01-01: mechanics 26 tests green; demo runs for wired, blueprints, market, floor, plugin command verified.
+- 2027-01-01: mechanics 37 tests green; design and wired skills refreshed; demo run pending for the new scenarios.
