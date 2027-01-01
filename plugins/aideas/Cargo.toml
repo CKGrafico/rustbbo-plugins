@@ -33,7 +33,7 @@ tr = "Odanı yapay zekâ ile tasarlar, odada hayalet olarak gösterir ve Ezbuild
 
 [package.metadata.plugin.details]
 en = """
-Describe the room you want and Aideas asks an AI model to design it with the furniture in the room and, if you allow it, the one you own in your inventory.
+Describe the room you want and Aideas asks an AI model to design it with the furniture in the room and, if you allow it, the one you own in your inventory and the one the Builders Club lends in the room.
 
 - You see the proposed pieces as ghosts in the room, only for you
 - Copy the result as a G-Presets JSON and paste it in Ezbuilder with From clipboard, or leave it in presets.data for Presets
@@ -43,7 +43,7 @@ Describe the room you want and Aideas asks an AI model to design it with the fur
 
 Commands: :aideas."""
 es = """
-Describe la sala que quieres y Aideas le pide a un modelo de IA que la diseñe con los furnis que hay en la sala y, si lo permites, con los que tienes en tu inventario.
+Describe la sala que quieres y Aideas le pide a un modelo de IA que la diseñe con los furnis que hay en la sala y, si lo permites, con los que tienes en tu inventario y los que presta el Builders Club en la sala.
 
 - Ves las piezas propuestas como fantasmas en la sala, solo para ti
 - Copia el resultado como JSON de G-Presets y pégalo en Ezbuilder con From clipboard, o déjalo en presets.data para Presets

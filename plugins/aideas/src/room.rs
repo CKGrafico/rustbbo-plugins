@@ -1,9 +1,11 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use plugins::prelude::*;
 
 const MOST_ROOM: usize = 160;
 const MOST_STOCK: usize = 160;
+const MOST_LENT: usize = 200;
+const LENT_SEARCHES: [&str; 13] = ["", "a", "e", "i", "o", "u", "s", "r", "n", "m", "c", "t", "l"];
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RoomPiece {
@@ -32,6 +34,7 @@ pub struct Snapshot {
     pub door: Option<(i32, i32)>,
     pub room: Vec<RoomPiece>,
     pub stock: Vec<Stock>,
+    pub lent: Vec<Stock>,
     pub allowed: BTreeMap<String, i32>,
     pub left_out: usize,
 }
@@ -44,7 +47,7 @@ fn is_wired(code: &str) -> bool {
     code.starts_with("wf_")
 }
 
-pub fn current(send_inventory: bool) -> Option<Snapshot> {
+pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
     let room = Room.info()?;
     let mut allowed: BTreeMap<String, i32> = BTreeMap::new();
     let mut pieces = Vec::new();
@@ -91,12 +94,38 @@ pub fn current(send_inventory: bool) -> Option<Snapshot> {
             }
         }
     }
+    let mut lent = Vec::new();
+    if use_club {
+        let mut seen: BTreeSet<String> = BTreeSet::new();
+        'search: for probe in LENT_SEARCHES {
+            for class in Inventory.search_lent(probe) {
+                if class.on_wall || is_wired(&class.code) || !seen.insert(class.code.clone()) {
+                    continue;
+                }
+                if !Inventory.is_lent(&class.code) {
+                    continue;
+                }
+                allowed.entry(class.code.clone()).or_insert_with(|| MOST_ROOM as i32);
+                lent.push(Stock {
+                    code: class.code.clone(),
+                    name: class.name.clone(),
+                    count: 1,
+                    width: class.width,
+                    length: class.length,
+                });
+                if lent.len() >= MOST_LENT {
+                    break 'search;
+                }
+            }
+        }
+    }
     Some(Snapshot {
         width: room.width,
         length: room.length,
         door: room.door.map(|door| (door.x, door.y)),
         room: pieces,
         stock,
+        lent,
         allowed,
         left_out,
     })

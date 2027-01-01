@@ -89,6 +89,15 @@ pub fn user_content(words: &str, snapshot: &Snapshot) -> String {
     } else {
         text.push_str("\nInventory: not shared. Use only the furniture listed in the room.\n");
     }
+    if !snapshot.lent.is_empty() {
+        text.push_str("\nBuilders Club (can be borrowed here, no limit):\n");
+        for item in &snapshot.lent {
+            text.push_str(&format!(
+                "- {} | {} | size {}x{}\n",
+                item.code, item.name, item.width, item.length
+            ));
+        }
+    }
     if snapshot.left_out > 0 {
         text.push_str(&format!("\n{} more kinds or pieces were left out of this list.\n", snapshot.left_out));
     }

@@ -103,6 +103,8 @@ struct Aideas {
     #[default(true)]
     send_inventory: bool,
     #[default(true)]
+    use_club: bool,
+    #[default(true)]
     show_ghosts: bool,
     #[default(true)]
     hide_room: bool,
@@ -219,11 +221,11 @@ impl Aideas {
             self.error = "Add your OpenCode API key first".to_owned();
             return;
         }
-        let Some(snapshot) = room::current(self.send_inventory) else {
+        let Some(snapshot) = room::current(self.send_inventory, self.use_club) else {
             self.error = "You are not in a room".to_owned();
             return;
         };
-        if snapshot.room.is_empty() && snapshot.stock.is_empty() {
+        if snapshot.room.is_empty() && snapshot.stock.is_empty() && snapshot.lent.is_empty() {
             self.error = "There is nothing to design with".to_owned();
             return;
         }
@@ -631,6 +633,7 @@ impl Aideas {
             ui.choice("Bot shape", &mut self.shape);
             ui.choice("Bot colour", &mut self.color);
             ui.toggle("Include my inventory", &mut self.send_inventory);
+            ui.toggle("Include Builders Club", &mut self.use_club);
             let hidden = ui.toggle("Hide the room behind the ghosts", &mut self.hide_room).changed();
             if hidden && !self.hide_room {
                 Things::Furni.clean();

@@ -18,6 +18,8 @@ Fields:
 - "z": height above the floor in tiles, optional, default 0. Use it when the player asks to raise or stack something (for example "raise everything 2 blocks" adds 2 to each z).
 - "rotation": integer from 0 to 7: 0=North, 1=NorthEast, 2=East, 3=SouthEast, 4=South, 5=SouthWest, 6=West, 7=NorthWest. "South" and "East" face the front of the screen.
 - The list "Furniture in the room" are pieces already placed; you may include them in the plan to move them. The inventory list says how many of each code exist; the total number of pieces of a code in your proposal cannot be more than the room pieces of that code plus the owned count.
+- The list "Builders Club" lists pieces that can be borrowed here without limit (do not count them against the inventory). Prefer them when they make the design look more coherent and beautiful.
+- When the player asks for a style, use only furniture that fits that style and colour palette; remove pieces that break it.
 - Keep the door tile and at least one tile-wide path clear.
 - Do not put two pieces on the same tile unless the request is stacking something on purpose.
 - Prefer symmetry, clear areas and walkable paths.
