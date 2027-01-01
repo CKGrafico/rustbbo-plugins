@@ -246,4 +246,31 @@ One button switches several lamps through a selector (the effect reads source 20
 }}
 ```
 
-Recipe codes like `lamp_1`, `button_furni` and `door_furni` are examples; always use real codes from the available lists.
+Only members of the red team score a point when they press the buzzer:
+```json
+{"furni":[
+  {"key":"btn","code":"wf_trg_click_furni","x":0,"y":5,"z":0,"rotation":0},
+  {"key":"team","code":"wf_cnd_actor_in_team","x":0,"y":5,"z":0.01,"rotation":0},
+  {"key":"score","code":"wf_act_give_score","x":0,"y":5,"z":0.02,"rotation":0},
+  {"key":"buzzer","code":"button_furni","x":3,"y":3,"z":0,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"btn","items":["buzzer"]}],
+  "conditions":[{"box":"team","options":[1]}],
+  "effects":[{"box":"score","options":[1,0]}]
+}}
+```
+
+Click a chair to slide it one tile north:
+```json
+{"furni":[
+  {"key":"click","code":"wf_trg_click_furni","x":0,"y":5,"z":0,"rotation":0},
+  {"key":"slide","code":"wf_act_move_rotate","x":0,"y":5,"z":0.01,"rotation":0},
+  {"key":"clicker","code":"button_furni","x":3,"y":3,"z":0,"rotation":0},
+  {"key":"chair","code":"chair_1","x":4,"y":4,"z":0,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"click","items":["clicker"]}],
+  "effects":[{"box":"slide","options":[4,0],"items":["chair"]}]
+}}
+```
+
+Recipe codes like `lamp_1`, `button_furni`, `door_furni` and `chair_1` are examples; always use real codes from the available lists. Every recipe here is checked by the plugin tests with the same validation a plan uses.

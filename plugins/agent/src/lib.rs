@@ -197,6 +197,12 @@ struct Agent {
     #[skip]
     dropped: usize,
     #[skip]
+    missing: Vec<(String, i32)>,
+    #[skip]
+    door_blocked: bool,
+    #[skip]
+    door: Option<(i32, i32)>,
+    #[skip]
     wired_dropped: usize,
     #[skip]
     error: String,
@@ -282,6 +288,9 @@ impl Agent {
         self.value_report = None;
         self.market = None;
         self.dropped = 0;
+        self.missing.clear();
+        self.door_blocked = false;
+        self.door = None;
         self.wired_dropped = 0;
         self.error.clear();
         self.copied = false;
@@ -303,10 +312,19 @@ impl Agent {
     }
 
     fn ask(&mut self) {
+        let words = self.prompt.trim().to_owned();
+        self.ask_words(&words);
+    }
+
+    fn propose_another(&mut self) {
+        self.ask_words("Give me another idea for my last request: a different layout and style, same room and rules. Reply in the same language as my last request.");
+    }
+
+    fn ask_words(&mut self, words: &str) {
         if self.asking {
             return;
         }
-        let words = self.prompt.trim().to_owned();
+        let words = words.trim();
         if words.is_empty() {
             self.error = "Write what you want first".to_owned();
             return;
@@ -340,11 +358,14 @@ impl Agent {
         self.saved.clear();
         self.shop = None;
         self.value_report = None;
+        self.missing.clear();
+        self.door_blocked = false;
         self.width = snapshot.width;
         self.length = snapshot.length;
+        self.door = snapshot.door;
         self.allowed = snapshot.allowed.clone();
-        let content = user_content(&words, &snapshot);
-        self.asked = words;
+        let content = user_content(words, &snapshot);
+        self.asked = words.to_owned();
         self.sent = content.clone();
         let body = request(&self.model, &self.history, content);
         Web.request(
@@ -453,6 +474,11 @@ impl Agent {
             self.waiting_raw.clear();
             return;
         }
+        let missing = parsed.missing.clone();
+        let door_blocked = parsed
+            .pieces
+            .as_ref()
+            .is_some_and(|pieces| self.door.is_some_and(|(x, y)| pieces.iter().any(|piece| piece.x == x && piece.y == y)));
         self.answer = parsed.reply.clone();
         self.suggestion = parsed.command;
         self.command_copied = false;
@@ -464,6 +490,8 @@ impl Agent {
         if let Some(pieces) = parsed.pieces {
             self.pieces = pieces;
             self.dropped = parsed.dropped;
+            self.missing = missing;
+            self.door_blocked = door_blocked;
             self.wired_dropped = parsed.wired_dropped;
             self.wired = match parsed.wired {
                 Some(wired) => wired,

@@ -95,5 +95,8 @@
   "Priced {} of {} kinds": "{} / {} tür fiyatlandı",
   "Furni": "Mobilya",
   "Count": "Adet",
-  "Total": "Toplam"
+  "Total": "Toplam",
+  "Another idea": "Başka bir fikir",
+  "Not enough in the room, inventory or Builders Club: {}": "Odada, envanterde veya Builders Club'ta yeterli yok: {}",
+  "A piece is on the door tile; leave it free to walk in.": "Kapıda bir mobilya var; içeri girebilmek için kapıyı boş bırak."
 }

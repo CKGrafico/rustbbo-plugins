@@ -20,6 +20,13 @@ impl Agent {
         if self.dropped > 0 {
             ui.alert(Tone::Warning, format!("{} pieces cannot be placed and were left out", self.dropped));
         }
+        if !self.missing.is_empty() {
+            let list: Vec<String> = self.missing.iter().take(6).map(|(code, count)| format!("{count} x {code}")).collect();
+            ui.alert(Tone::Warning, format!("Not enough in the room, inventory or Builders Club: {}", list.join(", ")));
+        }
+        if self.door_blocked {
+            ui.alert(Tone::Warning, "A piece is on the door tile; leave it free to walk in.");
+        }
         if self.wired_dropped > 0 {
             ui.alert(Tone::Warning, format!("{} wired settings were left out", self.wired_dropped));
         }
@@ -393,12 +400,16 @@ impl Agent {
             });
             let mut toggle = false;
             let mut copy = false;
+            let mut another = false;
             ui.row(|ui| {
                 if ui.toggle("Show as blueprints", &mut self.show_ghosts).changed() {
                     toggle = true;
                 }
                 if ui.button("Copy preset").main().clicked() {
                     copy = true;
+                }
+                if ui.button("Another idea").busy(self.asking).clicked() {
+                    another = true;
                 }
             });
             if toggle {
@@ -410,6 +421,9 @@ impl Agent {
             }
             if copy {
                 self.copy();
+            }
+            if another {
+                self.propose_another();
             }
             if self.copied {
                 ui.alert(

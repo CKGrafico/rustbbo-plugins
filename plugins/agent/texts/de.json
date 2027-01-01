@@ -95,5 +95,8 @@
   "Priced {} of {} kinds": "{} von {} Arten mit Preis",
   "Furni": "Möbel",
   "Count": "Anzahl",
-  "Total": "Gesamt"
+  "Total": "Gesamt",
+  "Another idea": "Noch eine Idee",
+  "Not enough in the room, inventory or Builders Club: {}": "Nicht genug im Raum, Inventar oder Builders Club: {}",
+  "A piece is on the door tile; leave it free to walk in.": "Ein Möbelstück steht auf der Tür; lass sie frei, damit du hineinkommst."
 }

@@ -47,5 +47,5 @@ Lines grow and get recoloured over time, and names tell the family (the brand wo
 
 ## Facts not to invent
 
-- Do not invent rarity, release year, event, set name, creator or history of a furni. Some pieces are limited or classic releases and their value changes over time; answer history or origin questions only from what is in the given facts, and otherwise say you do not know for sure and suggest checking the marketplace, the shop or a furni wiki.
+- Do not invent rarity, release year, event, set name, creator or history of a furni. Some pieces are limited or classic releases and their value changes over time; use the Furniture history notes for well-known origins, and for anything else say you do not know for sure and suggest checking the marketplace, the shop or a furni wiki.
 - Do not invent marketplace prices, offers, colours, interactions or wired behaviour of a furni. A furni that only looks like a switch may do nothing unless wired; a hand item is worn in a specific way you cannot assume unless it comes from the lists and the wired guide.

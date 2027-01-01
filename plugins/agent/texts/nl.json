@@ -95,5 +95,8 @@
   "Priced {} of {} kinds": "{} van {} soorten met prijs",
   "Furni": "Meubel",
   "Count": "Aantal",
-  "Total": "Totaal"
+  "Total": "Totaal",
+  "Another idea": "Nog een idee",
+  "Not enough in the room, inventory or Builders Club: {}": "Niet genoeg in de kamer, inventaris of Builders Club: {}",
+  "A piece is on the door tile; leave it free to walk in.": "Er staat een meubel op de deur; houd die vrij om binnen te kunnen."
 }

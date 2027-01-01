@@ -1,6 +1,6 @@
 # AGENT — plan maestro super detallado
 
-Última actualización: 2027-01-01 · PR plugin #33 en draft · 23 tests en verde en el plugin.
+Última actualización: 2027-01-01 · PR plugin #33 en draft · 30 tests en verde en el plugin · PR cliente #58 abierta (loopback) · hechos: dataset de historia citado (F5), recetas wired validadas por tests (F6), botón «Otra idea», piezas que faltan, aviso de puerta bloqueada y captura 900×600 de la ventana.
 
 ## 0. Decisiones que sellan el plan
 

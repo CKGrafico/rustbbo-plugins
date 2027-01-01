@@ -18,3 +18,19 @@ The families, types and interactions taught in `plugins/agent/src/furni.md` come
 | Furni ranges list and categories | https://habboxwiki.com/Category:Furni |
 
 Pending: the larger furniture database from cebolla1 will replace the general family notes with exact per-item data (code, name, family, size, interactions) once it arrives.
+
+## History notes (`plugins/agent/src/history.md`)
+
+| Fact | Source |
+|---|---|
+| Mode as one of the oldest lines (2000), aquamarine and pink first, Candy later merged into Mode | https://habboxwiki.com/Mode |
+| Pura Extensions in October 2011 and dark colours later | https://habboxwiki.com/Pura |
+| Plasto removed from the catalogue on 12 May 2012, recycle promotion and black Plasto | https://habboxwiki.com/Plasto and https://habboxwiki.com/Ecotron |
+| Romantique catalogue range in May 2007, colour variants and 2015 additions | https://habboxwiki.com/Romantique |
+| Iced as an original catalogue line with beige and many later colours | https://habboxwiki.com/Catalogue and https://habboxwiki.com/Iced |
+| Mode, Iced, Pura, Lodge, Area, Bathroom, Plasto among the original catalogue categories | https://habboxwiki.com/Catalogue |
+| Throne in June 2002 as a birthday gift with the Russian Samovar and Holoboy/Holopod | https://habboxwiki.com/Throne and https://www.habbopix.com/furniture/the-throne |
+| Club Sofa as the first monthly club gift, December 2002, and as a trading reference | https://habboxwiki.com/Club_Sofa and https://www.habbopix.com/furniture/club-sofa |
+| Dicemaster as a first-generation club gift (December 2002) and its randomizer 1-6, gambling restriction | https://habboxwiki.com/Dicemaster and https://habboxwiki.com/Gambling_Ban |
+| Throne Sofa as a December 2002 club gift | https://habboxwiki.com/Throne_Sofa |
+| Oldest classic rares around 2000-2003, values change over time | https://habboxwiki.com/Classic_Rares |

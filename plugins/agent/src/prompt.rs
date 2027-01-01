@@ -5,6 +5,7 @@ use crate::room::Snapshot;
 const GUIDE: &str = include_str!("guide.md");
 const DESIGN: &str = include_str!("design.md");
 const FURNI: &str = include_str!("furni.md");
+const HISTORY: &str = include_str!("history.md");
 const MARKET: &str = include_str!("market.md");
 const WIRED: &str = include_str!("wired.md");
 const PLUGINS: &str = include_str!("plugins.md");
@@ -90,8 +91,8 @@ pub fn user_content(words: &str, snapshot: &Snapshot) -> String {
     }
     for piece in &snapshot.room {
         text.push_str(&format!(
-            "- {} | {} | at ({}, {}) | z {:.2} | rotation {}\n",
-            piece.code, piece.name, piece.x, piece.y, piece.height, piece.rotation
+            "- {} | {} | at ({}, {}) | z {:.2} | rotation {} | size {}x{}\n",
+            piece.code, piece.name, piece.x, piece.y, piece.height, piece.rotation, piece.width, piece.length
         ));
     }
     if !snapshot.stock.is_empty() {
@@ -130,7 +131,7 @@ pub fn request(model: &str, history: &[Message], content: String) -> ChatRequest
     let mut messages = Vec::with_capacity(history.len() + 2);
     messages.push(Message {
         role: "system".to_owned(),
-        content: format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{MARKET}\n\n{WIRED}\n\n{PLUGINS}"),
+        content: format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{HISTORY}\n\n{MARKET}\n\n{WIRED}\n\n{PLUGINS}"),
     });
     messages.extend(history.iter().cloned());
     messages.push(Message { role: "user".to_owned(), content });

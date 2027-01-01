@@ -95,5 +95,8 @@
   "Priced {} of {} kinds": "{} / {} tyyppiä hinnoiteltu",
   "Furni": "Kaluste",
   "Count": "Määrä",
-  "Total": "Yhteensä"
+  "Total": "Yhteensä",
+  "Another idea": "Toinen idea",
+  "Not enough in the room, inventory or Builders Club: {}": "Ei tarpeeksi huoneessa, varastossa tai Builders Clubissa: {}",
+  "A piece is on the door tile; leave it free to walk in.": "Ovi on huonekalun peitossa; jätä se vapaaksi, jotta pääset sisään."
 }

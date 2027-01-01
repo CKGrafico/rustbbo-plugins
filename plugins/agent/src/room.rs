@@ -20,6 +20,8 @@ pub struct RoomPiece {
     pub rotation: i32,
     pub state: i32,
     pub height: f32,
+    pub width: u8,
+    pub length: u8,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -81,6 +83,8 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
                 rotation: rotation_of(furni.direction),
                 state: furni.state,
                 height: furni.height,
+                width: furni.class.width,
+                length: furni.class.length,
             });
         } else {
             left_out += 1;

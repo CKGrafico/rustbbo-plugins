@@ -74,6 +74,7 @@ pub struct Parsed {
     pub shop: Option<String>,
     pub room_value: bool,
     pub dropped: usize,
+    pub missing: Vec<(String, i32)>,
     pub wired_dropped: usize,
 }
 
@@ -189,9 +190,22 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
     let shop = parse_shop(answer.shop);
     let room_value = answer.room_value.unwrap_or(false);
     let Some(given) = answer.furni else {
-        return Parsed { reply, pieces: None, wired: None, command, floor, save, shop, room_value, dropped: 0, wired_dropped: 0 };
+        return Parsed {
+            reply,
+            pieces: None,
+            wired: None,
+            command,
+            floor,
+            save,
+            shop,
+            room_value,
+            dropped: 0,
+            missing: Vec::new(),
+            wired_dropped: 0,
+        };
     };
     let mut used: BTreeMap<String, i32> = BTreeMap::new();
+    let mut missing: BTreeMap<String, i32> = BTreeMap::new();
     let mut pieces = Vec::new();
     let mut dropped = 0usize;
     for piece in given {
@@ -204,11 +218,19 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
             && pieces.len() < MOST;
         let Some(limit) = allowed.get(&code).copied() else {
             dropped += 1;
+            if !code.is_empty() {
+                *missing.entry(code).or_default() += 1;
+            }
             continue;
         };
         let already = used.get(&code).copied().unwrap_or(0);
-        if !fits || already >= limit {
+        if !fits {
             dropped += 1;
+            continue;
+        }
+        if already >= limit {
+            dropped += 1;
+            *missing.entry(code).or_default() += 1;
             continue;
         }
         used.insert(code.clone(), already + 1);
@@ -230,7 +252,19 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
         }
         None => (None, 0),
     };
-    Parsed { reply, pieces: Some(pieces), wired, command, floor, save, shop, room_value, dropped, wired_dropped }
+    Parsed {
+        reply,
+        pieces: Some(pieces),
+        wired,
+        command,
+        floor,
+        save,
+        shop,
+        room_value,
+        dropped,
+        missing: missing.into_iter().collect(),
+        wired_dropped,
+    }
 }
 
 fn escaped(text: &str) -> String {
@@ -301,6 +335,7 @@ mod tests {
         assert_eq!(pieces[0], Piece { key: None, code: "sofa_blue".to_owned(), x: 1, y: 2, z: 0.0, rotation: 4, state: 0 });
         assert_eq!(pieces[1].z, 2.0);
         assert_eq!(parsed.dropped, 3);
+        assert_eq!(parsed.missing, vec![("sofa_blue".to_owned(), 1), ("table".to_owned(), 1)]);
     }
 
     #[test]

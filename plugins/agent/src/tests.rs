@@ -372,3 +372,82 @@ fn a_room_value_request_prices_the_room_furniture() {
     assert!(window.shows("Room value"));
     assert!(window.shows("Estimated total: 120 credits"));
 }
+
+#[test]
+fn another_idea_asks_the_model_again_for_a_new_design() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "A cosy corner");
+    window.click("Send");
+    client.page_replies_json(ENDPOINT, 200, &response("First plan", &[("sofa_blue", 2, 3, 4)]));
+    assert_eq!(client.plugin().answer, "First plan");
+    let mut window = client.open(Agent::PANEL);
+    window.click("Another idea");
+    assert!(client.plugin().asking);
+    assert!(client.plugin().sent.contains("another idea"), "{}", client.plugin().sent);
+    assert_eq!(client.plugin().answer, "First plan", "the first plan stays until the new one arrives");
+    client.page_replies_json(ENDPOINT, 200, &response("Second plan", &[("sofa_blue", 0, 0, 0)]));
+    assert_eq!(client.plugin().answer, "Second plan");
+    assert_eq!(client.plugin().turns.len(), 2);
+    assert_eq!(client.plugin().pieces[0].x, 0);
+}
+
+#[test]
+fn pieces_that_are_not_available_are_named() {
+    let mut client = room_with_furniture();
+    client.has_furni("sofa_blue");
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "Add sofas and a table");
+    window.click("Send");
+    client.page_replies_json(
+        ENDPOINT,
+        200,
+        &response(
+            "Here",
+            &[
+                ("sofa_blue", 1, 1, 0),
+                ("sofa_blue", 2, 1, 0),
+                ("sofa_blue", 3, 1, 0),
+                ("table_missing", 0, 0, 0),
+                ("plant", 9, 9, 0),
+            ],
+        ),
+    );
+    assert_eq!(client.plugin().missing, vec![("sofa_blue".to_owned(), 1), ("table_missing".to_owned(), 1)]);
+    let mut window = client.open(Agent::PANEL);
+    assert!(window.shows("Not enough in the room, inventory or Builders Club: 1 x sofa_blue, 1 x table_missing"));
+}
+
+#[test]
+fn a_piece_on_the_door_is_warned() {
+    let mut client = room_with_furniture();
+    client.change_room(|room| {
+        room.door = Some(plugins::objects::Tile { x: 3, y: 4 });
+    });
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "Put a plant at the entrance");
+    window.click("Send");
+    client.page_replies_json(ENDPOINT, 200, &response("Done", &[("plant", 3, 4, 0)]));
+    assert!(client.plugin().door_blocked);
+    assert!(client.open(Agent::PANEL).shows("A piece is on the door tile; leave it free to walk in."));
+}
+
+#[test]
+fn every_wired_recipe_is_valid() {
+    let guide = include_str!("wired.md");
+    let mut checked = 0;
+    for block in guide.split("```json").skip(1) {
+        let json = block.split("```").next().unwrap_or_default();
+        let value: serde_json::Value = serde_json::from_str(json).expect("a recipe is JSON");
+        let mut allowed: BTreeMap<String, i32> = BTreeMap::new();
+        for piece in value["furni"].as_array().expect("pieces") {
+            let code = piece["code"].as_str().expect("a code").to_owned();
+            *allowed.entry(code).or_default() += 1;
+        }
+        let parsed = plan::parse(json, 32, 32, &allowed);
+        assert_eq!(parsed.dropped, 0, "recipe drops pieces: {json}");
+        assert_eq!(parsed.wired_dropped, 0, "recipe drops wired boxes: {json}");
+        checked += 1;
+    }
+    assert!(checked >= 11, "expected recipes, found {checked}");
+}
