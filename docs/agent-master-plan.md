@@ -258,6 +258,12 @@ Ver `docs/market-offers-api.md`: `Market.ask_own_offers()` + `market_own_offers`
 
 ---
 
-## 10. Definición de hecho final
+## 10. PROPUESTA de modelos locales y Claude Code (-p) (a upstream)
+
+Ver `docs/local-model-api.md`: el permiso `web` de Rustbbo hoy es solo `https` a hosts públicos y rechaza `localhost`; los plugins no pueden lanzar programas. Propuesta: una lista `local = ["http://localhost:11434", ...]` solo para loopback con puerto explícito (bloque propio y legible en la página del plugin) y, para `claude -p`, un puente local (`tools/local_bridge.mjs`) que expone `/v1/models` y `/v1/chat/completions` envolviendo `claude -p`; Ollama/LM Studio/llama.cpp ya hablan esa API. Al llegar, Agent añade ajuste **Source**: OpenCode Go / OpenCode Pay as you go / Local endpoint (URL + clave opcional + modelos).
+
+---
+
+## 11. Definición de hecho final
 
 Agent publicado en la tienda con diseño + wired + suelo + mercado lectura + insights + conocimiento citado + widgets; sin `speak`; interop ROPUESTA a upstream y funcionando igual si no llega. PR #33 fuera de draft con capturas reales y `news` en/es.
