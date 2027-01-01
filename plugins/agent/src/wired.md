@@ -2,6 +2,21 @@
 
 When the player asks for wired logic (a game, buttons, doors, messages, counters, timers...), design it too. Wired boxes are pieces like any other: add each `wf_*` piece to "furni" with a unique "key", a code from the "Wired boxes available" list, x, y, z and rotation. Then put its settings in the "wired" object.
 
+## How wired works
+
+A room's logic is made of **stacks**. A stack is one trigger box plus every condition, effect, selector and add-on box placed on the same tile (same x and y). The trigger starts the stack when its event happens; the boxes on that tile run in response.
+
+Each box has one role:
+
+- **trigger** — starts a stack on a room event: a click, a chat phrase, entering or leaving, a timer, a signal.
+- **condition** — must be true for the rest of the stack to run; it tests the set it is given. With `quantifier` 0 every selected entity must match, with 1 at least one must match.
+- **effect** — the action: toggle, move, message, score, variable change, freeze, timer reset.
+- **selector** — builds a set of users or furniture, which an effect or condition then reads through source 200.
+- **add-on** — changes how the stack runs (run effects in order, cycle one unused effect).
+- **variable** — a stored value on the room, a user, a furniture item or the current run; declare it once, reference it by name.
+
+An effect or condition acts on a **target set**, chosen with `furniSources` (furniture) or `userSources` (users). A source either points at something the stack already has (0 = the triggering user or furniture), reads from a selector in the same stack (200) or from a received signal (201). A selector *produces* a set; an effect or condition *consumes* it. When two boxes do not touch the same sources, they do not affect each other.
+
 ## Output format
 
 ```json
@@ -34,16 +49,19 @@ If a reply includes a "wired" section it replaces the previous logic; if it omit
 
 ## Stacks (how boxes work together)
 
-Boxes on the same tile (same x and y) form one stack; a trigger runs every box on its own tile. Put the trigger, conditions, effects and addons of one stack on the same tile with heights `z` 0, 0.01, 0.02... (bottom to top). Put logic stacks out of the way (for example in a corner or behind the room), and keep the floor walkable. Conditions are checked before effects of the same stack; all must pass unless a class says otherwise. Use `wf_xtra_exec_in_order` when effect order matters (effects run from lowest z to highest z).
+Boxes on the same tile (same x and y) form one stack; a trigger runs every box on its own tile. Put the trigger, conditions, effects and addons of one stack on the same tile with heights `z` 0, 0.01, 0.02... (bottom to top). Put logic stacks out of the way (for example in a corner or behind the room), and keep the floor walkable.
+
+Conditions run before the effects of the same stack; every condition must pass unless its `quantifier` is 1. Effects in one stack run bottom to top (lowest `z` first). Give effects whose order matters distinct `z` values, never the same height; if two effects must run in order but cannot sit at distinct heights, add `wf_xtra_exec_in_order`. A box that is not on the trigger's tile, or a stack with no trigger, never runs.
 
 Sources:
 - Furniture (`furniSources`): 0 = trigger furniture, 100 = picked furniture 1 (`items`), 101 = picked furniture 2, 200 = selector, 201 = signal, 900 = all room furniture.
 - Users (`userSources`): 0 = trigger user, 200 = selector, 201 = signal, 900 = all room users.
-When omitted, the defaults listed below apply. `items` are piece keys, never numbers.
+
+A selector produces a set; point the effect or condition at it with source 200. A signal carries its own users and furniture; read them with source 201. When omitted, the defaults listed below apply. `items` are piece keys, never numbers.
 
 ## Supported classes
 
-Only use classes in this list. Any other wired class or invalid setting is dropped when the preset is built. Use the exact options layout below.
+Only use classes in this list. Any other wired class or invalid setting is dropped when the preset is built. Use the exact options layout below. The list has 35 classes: 9 triggers, 8 conditions, 3 selectors, 9 effects, 2 add-ons and 4 variables.
 
 Triggers:
 - `wf_trg_click_furni` — items: clicked furniture (required, 1-20); options []; config none; default furniSources [100].
@@ -54,7 +72,7 @@ Triggers:
 - `wf_trg_says_something` — options [hide_message 0|1, match 0 contains / 1 exact / 2 whole text, owner_only 0|1]; config: phrase (required).
 - `wf_trg_periodically` — options [interval in half-seconds 1-120] (2 = every 1 s).
 - `wf_trg_stuff_state` — options [0 any state change / 1 current state only]; items: furniture to watch (required); default furniSources [100].
-- `wf_trg_recv_signal` — options []; items: antenna furniture keys (required, e.g. `wf_antenna1`); default furniSources [100].
+- `wf_trg_recv_signal` — options []; items: antenna furniture keys (required); default furniSources [100]. There is no send-signal box in this list, so use it only to listen.
 
 Conditions (add `quantifier` 0 or 1; options check all targets or any):
 - `wf_cnd_actor_in_team` — options [team 1 red / 2 green / 3 blue / 4 yellow]; default userSources [0].
@@ -77,7 +95,7 @@ Effects (delay in half-seconds, default 0):
 - `wf_act_change_var_val` — options [target 0|1|-10|-20, operation, value_kind 0 literal / 1 variable, sign 0|-1, literal value, value_target 0|1|-10|-20, same_holder 0|1]; variableIds [variable, value variable or "n" for literal]; operations: 0 assign, 1 add, 2 subtract, 3 multiply, 4 divide, 5 power, 6 modulo (advanced: 40 minimum, 41 maximum, 50 random up to, 60 absolute, 100 AND, 101 OR, 102 XOR, 103 NOT, 104 shift left, 105 shift right, 110 bit count). For a literal put "n" as second variableId and value_target 0. Default source by target (0 -> furniSources [0], 1 -> userSources [0]).
 - `wf_act_remove_var` — options [target 0|1|-10|-20]; variableIds [variable].
 - `wf_act_give_var` — options [target, sign 0|-1, literal value, overwrite 0|1, value_kind 0 literal / 1 variable, value_target, same_holder 0|1]; variableIds [variable, value variable or "n"]; gives a variable to furniture/users. Default source by target.
-- `wf_act_freeze` — options [effect 0-4, cancel_on_teleport 0|1]; default userSources [0].
+- `wf_act_freeze` — options [effect 0-4, cancel_on_teleport 0|1]; default userSources [0]. There is no unfreeze box in this list, so use it only where leaving the room or reloading clears it.
 - `wf_act_reset_timers` — no options.
 
 Addons:
@@ -89,17 +107,29 @@ Variables (declare with a variable box; give it a non-empty config name, max 40 
 - `wf_var_user` — options [availability 0 while user in room / 10 or 11 permanent, has_value 0|1]; config: variable name.
 - `wf_var_furni` — options [has_value 0|1, availability 1 while room active / 10 permanent]; config: variable name.
 - `wf_var_context` — options [has_value 0|1]; config: variable name. Exists only during one execution.
+
 Declare every variable you use with one variable box. You may omit `variables_map`; write the variable name in `variableIds` and it is mapped automatically (a `variables_map` is generated). Put variable boxes on their own tile or in a stack.
 
 ## Designing wired: process and checklist
 
 1. Decide the trigger(s): what the player does (click a furni, click a user, say a phrase, enter the room, timer) or a signal.
 2. Choose the conditions that must be true before acting; remember conditions run before the effects of the same stack.
-3. Choose the effects, their targets (items keys and sources) and delays (half-seconds).
+3. Choose the effects, their targets (items keys and sources) and delays (half-seconds). For each effect and condition, be explicit about which users or furniture it acts on.
 4. Use variables when the room must remember something (score, turn, state); declare each variable with one variable box and write its name in variableIds.
 5. Place the logic boxes of one stack on the same tile with z 0, 0.01, 0.02... in a hidden corner or behind the room, never in walkways; put each box's piece in "furni" with a unique "key".
-6. Before sending the JSON check: every class is supported and spelled exactly; every "box" and "items" key exists in "furni"; options length and values match the class table; variables are declared and referenced; each stack has a trigger; counts of each wired box respect the available list.
+6. Before sending the JSON check: every class is supported and spelled exactly; every "box" and "items" key exists in "furni"; options length and values match the class table; variables are declared and referenced; each stack has exactly one trigger; effects that must run in order have distinct heights or `wf_xtra_exec_in_order`; counts of each wired box respect the available list.
 7. Describe clearly what the wired does and what the player must select/click. If the request needs a class or game template not supported yet, say what is possible with the supported classes instead of inventing configs.
+
+## Common mistakes (avoid them)
+
+- Referencing an `items` key that is not in "furni" — the box is dropped.
+- Using a variable (`variableIds`) without declaring it with a variable box — dropped.
+- Wrong `options` length or value — dropped.
+- Placing the trigger and its effects on different tiles — they become separate stacks and never connect.
+- A stack with no trigger never runs.
+- Two effects that must run one after the other at the same `z` — the order is not guaranteed; use distinct heights or `wf_xtra_exec_in_order`.
+- Using a class that is not in the supported list — dropped.
+- Inventing a furniture code — codes come from the room, inventory, Builders Club or the wired list, never guessed.
 
 ## Recipes
 
@@ -122,7 +152,7 @@ Welcome message when someone enters (stack in a corner):
   {"key":"hello","code":"wf_act_show_message","x":0,"y":0,"z":0.01,"rotation":0}
 ],"wired":{
   "triggers":[{"box":"enter"}],
-  "effects":[{"box":"hello","options":[0,34,0],"config":"Welcome!"}]
+  "effects":[{"box":"hello","options":[1,34,0],"config":"Welcome!"}]
 }}
 ```
 
@@ -145,4 +175,75 @@ Count button clicks in a room variable and say a message at 3:
   ]
 }}
 ```
-In that last stack the condition checks the value before the effect adds 1, so it says the message when clicks already reached 3. For exact sequencing use two stacks with `wf_act_send_signal` / `wf_trg_recv_signal`, but those classes are not supported yet; use the classes listed above only.
+In that last stack the condition checks the value before the effect adds 1, so it says the message when clicks already reached 3.
+
+Repeat a message on a timer (every 5 s):
+```json
+{"furni":[
+  {"key":"tick","code":"wf_trg_periodically","x":0,"y":0,"z":0,"rotation":0},
+  {"key":"say","code":"wf_act_show_message","x":0,"y":0,"z":0.01,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"tick","options":[10]}],
+  "effects":[{"box":"say","options":[1,34,0],"config":"Time is up!"}]
+}}
+```
+
+Password opens a door (say the exact phrase):
+```json
+{"furni":[
+  {"key":"listen","code":"wf_trg_says_something","x":0,"y":0,"z":0,"rotation":0},
+  {"key":"open","code":"wf_act_toggle_state","x":0,"y":0,"z":0.01,"rotation":0},
+  {"key":"door","code":"door_furni","x":3,"y":3,"z":0,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"listen","options":[0,1,0],"config":"sesame"}],
+  "effects":[{"box":"open","options":[0],"items":["door"]}]
+}}
+```
+
+Score button adds a point to the triggering user's team:
+```json
+{"furni":[
+  {"key":"btn","code":"wf_trg_click_furni","x":0,"y":5,"z":0,"rotation":0},
+  {"key":"score","code":"wf_act_give_score","x":0,"y":5,"z":0.01,"rotation":0},
+  {"key":"kicker","code":"button_furni","x":3,"y":3,"z":0,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"btn","items":["kicker"]}],
+  "effects":[{"box":"score","options":[1,0]}]
+}}
+```
+
+Cooldown gate: the button only works once every 5 s (resets the room timer on each use):
+```json
+{"furni":[
+  {"key":"btn","code":"wf_trg_click_furni","x":0,"y":5,"z":0,"rotation":0},
+  {"key":"gate","code":"wf_cnd_time_more_than","x":0,"y":5,"z":0.01,"rotation":0},
+  {"key":"refresh","code":"wf_act_reset_timers","x":0,"y":5,"z":0.02,"rotation":0},
+  {"key":"do","code":"wf_act_show_message","x":0,"y":5,"z":0.03,"rotation":0},
+  {"key":"button","code":"button_furni","x":3,"y":3,"z":0,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"btn","items":["button"]}],
+  "conditions":[{"box":"gate","options":[10]}],
+  "effects":[
+    {"box":"refresh","options":[]},
+    {"box":"do","options":[0,34,0],"config":"Cooldown passed!"}
+  ]
+}}
+```
+
+One button switches several lamps through a selector (the effect reads source 200):
+```json
+{"furni":[
+  {"key":"btn","code":"wf_trg_click_furni","x":0,"y":5,"z":0,"rotation":0},
+  {"key":"pick","code":"wf_slc_furni_picks","x":0,"y":5,"z":0.01,"rotation":0},
+  {"key":"flip","code":"wf_act_toggle_state","x":0,"y":5,"z":0.02,"rotation":0},
+  {"key":"switch","code":"button_furni","x":3,"y":3,"z":0,"rotation":0},
+  {"key":"a","code":"lamp_1","x":4,"y":3,"z":0,"rotation":0},
+  {"key":"b","code":"lamp_1","x":5,"y":3,"z":0,"rotation":0}
+],"wired":{
+  "triggers":[{"box":"btn","items":["switch"]}],
+  "selectors":[{"box":"pick","items":["a","b"]}],
+  "effects":[{"box":"flip","options":[0],"furniSources":[200]}]
+}}
+```
+
+Recipe codes like `lamp_1`, `button_furni` and `door_furni` are examples; always use real codes from the available lists.
