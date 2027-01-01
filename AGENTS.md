@@ -4,8 +4,8 @@ Agent instructions live here, not in a CLAUDE.md. Skills are in `.agents/skills/
 
 ## Skills
 
-- `.agents/skills/aideas/SKILL.md` — how the Aideas plugin works, its files, rules, build, pack, demo and live testing commands, and the fan sites used as sources.
-- `.agents/skills/aideas-wired/SKILL.md` — the G-Presets wired schema, wired class families, sources, template workflow and safe plan to support functional wired output.
+- `.agents/skills/agent/SKILL.md` — how the Agent plugin works, its files, rules, build, pack, demo and live testing commands, and the fan sites used as sources.
+- `.agents/skills/agent-wired/SKILL.md` — the G-Presets wired schema, wired class families, sources, template workflow and safe plan to support functional wired output.
 
 ## Rules
 

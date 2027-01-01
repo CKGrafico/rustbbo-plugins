@@ -1,0 +1,166 @@
+[package]
+name = "agent"
+version = "0.1.0"
+edition = "2024"
+authors = ["CKGrafico"]
+publish = false
+
+[package.metadata.plugin]
+icon = "icon.png"
+category = "building"
+
+[package.metadata.plugin.name]
+en = "Agent"
+es = "Agent"
+pt = "Agent"
+de = "Agent"
+fr = "Agent"
+it = "Agent"
+nl = "Agent"
+fi = "Agent"
+tr = "Agent"
+
+[package.metadata.plugin.description]
+en = "Designs your room with AI, shows it as blueprints in the room and copies it as a preset for Ezbuilder or Presets"
+es = "Diseña tu sala con IA, la muestra como planos en la sala y la copia como preset para Ezbuilder o Presets"
+pt = "Desenha o seu quarto com IA, mostra-o como plantas no quarto e copia-o como um preset para o Ezbuilder ou o Presets"
+de = "Gestaltet deinen Raum mit KI, zeigt ihn als Blaupausen im Raum und kopiert ihn als Preset für Ezbuilder oder Presets"
+fr = "Conçoit ton appart avec l'IA, l'affiche comme des plans dans l'appart et le copie comme preset pour Ezbuilder ou Presets"
+it = "Progetta la tua stanza con l'IA, la mostra come progetti nella stanza e la copia come preset per Ezbuilder o Presets"
+nl = "Ontwerpt je kamer met AI, toont die als blauwdrukken in de kamer en kopieert die als preset voor Ezbuilder of Presets"
+fi = "Suunnittelee huoneesi tekoälyllä, näyttää sen suunnitelmina huoneessa ja kopioi sen esiasetuksena Ezbuilderille tai Presetsille"
+tr = "Odanı yapay zekâ ile tasarlar, odada plan olarak gösterir ve Ezbuilder veya Presets için ön ayar olarak kopyalar"
+
+[package.metadata.plugin.details]
+en = """
+Describe the room you want and Agent asks an AI model to design it with the furniture in the room and, if you allow it, the one you own in your inventory and the one the Builders Club lends in the room.
+
+- You see the proposed pieces as blueprints in the room, only for you
+- Copy the result as a G-Presets JSON and paste it in Ezbuilder with From clipboard, or leave it in presets.data for Presets
+- Agent never moves, uses or places anything: it only designs
+- The API key is kept in a file of the plugin on this computer, apart from its settings, and only goes to OpenCode
+- It does not need a stacking tile either: Ezbuilder or Presets builds the preset, with its rules and rights
+
+Commands: :agent."""
+es = """
+Describe la sala que quieres y Agent le pide a un modelo de IA que la diseñe con los furnis que hay en la sala y, si lo permites, con los que tienes en tu inventario y los que presta el Builders Club en la sala.
+
+- Ves las piezas propuestas como planos en la sala, solo para ti
+- Copia el resultado como JSON de G-Presets y pégalo en Ezbuilder con From clipboard, o déjalo en presets.data para Presets
+- Agent nunca mueve, usa ni coloca nada: solo diseña
+- La clave de la API se guarda en un archivo del plugin en este ordenador, aparte de sus ajustes, y solo va a OpenCode
+- Tampoco necesita baldosa mágica: el preset lo construye Ezbuilder o Presets, con sus reglas y permisos
+
+Comandos: :agent."""
+pt = """
+Descreva o quarto que você quer e a Agent pede a um modelo de IA que o desenhe com os móveis do quarto e, se você permitir, com os que você tem no seu inventário.
+
+- Você vê as peças propostas como plantas no quarto, só para você
+- Copie o resultado como JSON de G-Presets e cole-o no Ezbuilder com From clipboard, ou deixe-o em presets.data para o Presets
+- A Agent nunca move, usa nem coloca nada: só desenha
+- A chave da API fica num arquivo do plugin neste computador, separada das suas configurações, e só vai para o OpenCode
+- Também não precisa de lajota mágica: o preset é construído pelo Ezbuilder ou pelo Presets, com as suas regras e permissões
+
+Comandos: :agent."""
+de = """
+Beschreibe den Raum, den du willst, und Agent bittet ein KI-Modell, ihn mit den Möbeln im Raum und, wenn du es erlaubst, mit denen in deinem Inventar zu gestalten.
+
+- Du siehst die vorgeschlagenen Stücke als Blaupausen im Raum, nur für dich
+- Kopiere das Ergebnis als G-Presets-JSON und füge es in Ezbuilder mit From clipboard ein, oder lege es für Presets in presets.data ab
+- Agent bewegt, benutzt oder platziert nie etwas: es gestaltet nur
+- Der API-Schlüssel wird in einer Datei des Plugins auf diesem Computer gespeichert, getrennt von den Einstellungen, und geht nur an OpenCode
+- Es braucht auch keine Stapelfliese: Ezbuilder oder Presets baut das Preset, mit seinen Regeln und Rechten
+
+Befehle: :agent."""
+fr = """
+Décris l'appart que tu veux et Agent demande à un modèle d'IA de le concevoir avec les meubles de l'appart et, si tu le permets, ceux de ton inventaire.
+
+- Tu vois les pièces proposées comme des plans dans l'appart, rien que pour toi
+- Copie le résultat en JSON G-Presets et colle-le dans Ezbuilder avec From clipboard, ou laisse-le dans presets.data pour Presets
+- Agent ne déplace, n'utilise et ne place jamais rien : il conçoit seulement
+- La clé API est gardée dans un fichier du plugin sur cet ordinateur, à part de ses réglages, et ne va qu'à OpenCode
+- Il n'a pas besoin non plus de dalle magique : Ezbuilder ou Presets construit le preset, avec ses règles et ses droits
+
+Commandes : :agent."""
+it = """
+Descrivi la stanza che vuoi e Agent chiede a un modello di IA di progettarla con i mobili della stanza e, se lo permetti, con quelli del tuo inventario.
+
+- Vedi i pezzi proposti come progetti nella stanza, solo per te
+- Copia il risultato come JSON di G-Presets e incollalo in Ezbuilder con From clipboard, oppure lascialo in presets.data per Presets
+- Agent non sposta, usa né posiziona mai nulla: progetta soltanto
+- La chiave API è tenuta in un file del plugin su questo computer, separata dalle sue impostazioni, e va solo a OpenCode
+- Non serve neppure una piastrella magica: il preset lo costruisce Ezbuilder o Presets, con le sue regole e i suoi diritti
+
+Comandi: :agent."""
+nl = """
+Beschrijf de kamer die je wilt en Agent vraagt een AI-model om deze te ontwerpen met de meubels in de kamer en, als je het toestaat, met die uit je inventaris.
+
+- Je ziet de voorgestelde stukken als blauwdrukken in de kamer, alleen voor jou
+- Kopieer het resultaat als G-Presets-JSON en plak het in Ezbuilder met From clipboard, of laat het in presets.data staan voor Presets
+- Agent verplaatst, gebruikt of plaatst nooit iets: het ontwerpt alleen
+- De API-sleutel wordt bewaard in een bestand van de plugin op deze computer, los van de instellingen, en gaat alleen naar OpenCode
+- Het heeft ook geen stapeltegels nodig: Ezbuilder of Presets bouwt het preset, met zijn regels en rechten
+
+Opdrachten: :agent."""
+fi = """
+Kuvaile huone, jonka haluat, ja Agent pyytää tekoälymallia suunnittelemaan sen huoneen kalusteilla ja, jos sallit, myös varastossasi olevilla.
+
+- Näet ehdotetut palat suunnitelmina huoneessa, vain itsellesi
+- Kopioi tulos G-Presets-JSONina ja liitä se Ezbuilderiin kohdasta From clipboard, tai jätä se tiedostoon presets.data Presetsille
+- Agent ei koskaan siirrä, käytä eikä aseta mitään: se vain suunnittelee
+- API-avain säilytetään tämän lisäosan tiedostossa tällä tietokoneella, erillään asetuksista, ja se menee vain OpenCodelle
+- Se ei myöskään tarvitse pinottavaa laattaa: Ezbuilder tai Presets rakentaa esiasetuksen omilla säännöillään ja oikeuksillaan
+
+Komennot: :agent."""
+tr = """
+İstediğin odayı tarif et; Agent bir yapay zekâ modelinden odadaki mobilyalarla ve izin verirsen envanterindekilerle de onu tasarlamasını ister.
+
+- Önerilen parçaları odada plan olarak görürsün, yalnızca sen
+- Sonucu G-Presets JSON olarak kopyala ve Ezbuilder'da From clipboard ile yapıştır ya da Presets için presets.data içinde bırak
+- Agent hiçbir şeyi taşımaz, kullanmaz veya yerleştirmez: yalnızca tasarlar
+- API anahtarı bu bilgisayarda eklentinin bir dosyasında, ayarlarından ayrı saklanır ve yalnızca OpenCode'a gider
+- Üst üste koyma döşemesine de ihtiyaç duymaz: ön ayarı Ezbuilder veya Presets kendi kuralları ve haklarıyla inşa eder
+
+Komutlar: :agent."""
+
+[package.metadata.plugin.permissions]
+inventory = { en = "To know which furniture you own and how many of each", es = "Para saber qué furnis tienes y cuántos de cada uno", pt = "Para saber quais móveis você possui e quantos de cada", de = "Um zu wissen, welches Möbel du besitzt und wie viele von jedem", fr = "Pour savoir quels meubles tu possèdes et combien de chacun", it = "Per sapere quali mobili possiedi e quanti di ciascuno", nl = "Om te weten welke meubels je bezit en hoeveel van elk", fi = "Tietääkseen, mitä kalusteita sinulla on ja kuinka monta kutakin", tr = "Hangi mobilyalara sahip olduğunu ve her birinden kaç tane olduğunu bilmek için" }
+clipboard = { en = "To copy the preset when you press Copy preset", es = "Para copiar el preset cuando pulsas Copiar preset", pt = "Para copiar o preset quando você pressiona Copiar preset", de = "Um das Preset zu kopieren, wenn du Preset kopieren drückst", fr = "Pour copier le preset quand tu appuies sur Copier le preset", it = "Per copiare il preset quando premi Copia preset", nl = "Om het preset te kopiëren als je op Preset kopiëren drukt", fi = "Kopioidakseen esiasetuksen, kun painat Kopioi esiasetus", tr = "Ön ayarı kopyala düğmesine bastığında ön ayarı kopyalamak için" }
+
+floor = { en = "To change the floor of your rooms after you confirm it in the chat", es = "Para cambiar el suelo de tus salas después de que lo confirmes en el chat", pt = "Para mudar o piso dos seus quartos depois de você confirmar no chat", de = "Um den Boden deiner Räume zu ändern, nachdem du es im Chat bestätigt hast", fr = "Pour changer le sol de tes apparts après que tu l'aies confirmé dans le chat", it = "Per cambiare il pavimento delle tue stanze dopo che lo confermi nella chat", nl = "Om de vloer van je kamers te veranderen nadat je het in de chat bevestigt", fi = "Muuttaaksesi huoneidesi lattian, kun olet vahvistanut sen chatissa", tr = "Sohbette onayladıktan sonra odalarının zeminini değiştirmek için" }
+shop = { en = "To answer your questions about marketplace prices and how many furni are for sale", es = "Para responder tus preguntas sobre precios del mercadillo y cuántos furnis hay en venta", pt = "Para responder às suas perguntas sobre preços do mercado e quantos móveis estão à venda", de = "Um deine Fragen zu Marktplatzpreisen und wie viele Möbel zum Verkauf stehen zu beantworten", fr = "Pour répondre à tes questions sur les prix du marché et combien de meubles sont en vente", it = "Per rispondere alle tue domande sui prezzi del mercatino e su quanti mobili sono in vendita", nl = "Om je vragen te beantwoorden over marktplaatsprijzen en hoeveel meubels er te koop staan", fi = "Vastatakseen kysymyksiisi markkinapaikan hinnoista ja siitä, kuinka monta kalustetta on myynnissä", tr = "Pazar yeri fiyatları ve kaç mobilyanın satışta olduğuyla ilgili sorularını yanıtlamak için" }
+
+[package.metadata.plugin.permissions.web]
+hosts = ["opencode.ai"]
+methods = ["GET", "POST"]
+headers = ["Authorization", "x-opencode-session"]
+en = "To ask OpenCode for room designs"
+es = "Para pedirle a OpenCode diseños de salas"
+pt = "Para pedir ao OpenCode desenhos de quartos"
+de = "Um OpenCode nach Raumgestaltungen zu fragen"
+fr = "Pour demander des conceptions d'appart à OpenCode"
+it = "Per chiedere progetti di stanze a OpenCode"
+nl = "Om OpenCode om kamerontwerpen te vragen"
+fi = "Pyytääkseen OpenCodelta huonesuunnitelmia"
+tr = "OpenCode'dan oda tasarımları istemek için"
+does = { en = "Sends your messages, room size, furniture codes, tiles and rotations, the pointed furni and floor grid; optionally inventory and market prices. Never your name, chat, messages or tickets.", es = "Envía tus mensajes, tamaño de la sala, códigos, casillas y giros de muebles, el mueble señalado y la cuadrícula del suelo; opcionalmente inventario y precios. Nunca tu nombre, chat, mensajes ni tickets.", pt = "Envia suas mensagens, tamanho do quarto, códigos, casas e giros de móveis, o móvel apontado e a grelha do piso; opcionalmente inventário e preços. Nunca seu nome, chat, mensagens ou tickets.", de = "Sendet deine Nachrichten, Raumgröße, Möbelcodes, Felder und Drehungen, das gezeigte Möbel und das Bodenraster; optional Inventar und Marktpreise. Nie deinen Namen, Chat, Nachrichten oder Tickets.", fr = "Envoie tes messages, la taille de l'appart, les codes, cases et rotations des meubles, le meuble pointé et la grille du sol ; en option l'inventaire et les prix. Jamais ton nom, le chat, des messages ni des tickets.", it = "Invia i tuoi messaggi, dimensione della stanza, codici, caselle e rotazioni dei mobili, il mobile indicato e la griglia del pavimento; opzionalmente inventario e prezzi. Mai nome, chat, messaggi o ticket.", nl = "Stuurt je berichten, kamergrootte, meubelcodes, tegels en rotaties, het aangewezen meubel en het vloerraster; optioneel inventaris en marktprijzen. Nooit je naam, chat, berichten of tickets.", fi = "Lähettää viestisi, huoneen koon, kalusteiden koodit, ruudut ja kierrot, osoitetun kalusteen ja lattiagridin; valinnaisesti varaston ja markkinahinnat. Ei koskaan nimeäsi, chattia, viestejä tai lippuja.", tr = "Mesajlarını, oda boyutunu, mobilya kodlarını, karelerini ve dönüşlerini, işaretlenen mobilyayı ve zemin ızgarasını; isteğe bağlı envanter ve pazar fiyatlarını gönderir. Adını, sohbeti, mesajları veya biletleri asla göndermez." }
+
+[package.metadata.plugin.news]
+"0.1.0" = { en = "First version: describe a room, see the plan as blueprints and copy it as a G-Presets JSON for Ezbuilder or Presets.", es = "Primera versión: describe una sala, mira el plan como planos y cópialo como JSON de G-Presets para Ezbuilder o Presets.", pt = "Primeira versão: descreva um quarto, veja o plano como plantas e copie-o como JSON de G-Presets para o Ezbuilder ou o Presets.", de = "Erste Version: Beschreibe einen Raum, sieh den Plan als Blaupausen und kopiere ihn als G-Presets-JSON für Ezbuilder oder Presets.", fr = "Première version : décris un appart, vois le plan comme des plans et copie-le en JSON G-Presets pour Ezbuilder ou Presets.", it = "Prima versione: descrivi una stanza, guarda il piano come progetti e copialo come JSON di G-Presets per Ezbuilder o Presets.", nl = "Eerste versie: beschrijf een kamer, bekijk het plan als blauwdrukken en kopieer het als G-Presets-JSON voor Ezbuilder of Presets.", fi = "Ensimmäinen versio: kuvaile huone, katso suunnitelma suunnitelmina ja kopioi se G-Presets-JSONina Ezbuilderille tai Presetsille.", tr = "İlk sürüm: bir odayı tarif et, planı plan olarak gör ve Ezbuilder veya Presets için G-Presets JSON olarak kopyala." }
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+plugins = { git = "https://github.com/michyaraque/rustbbo" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[workspace]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
