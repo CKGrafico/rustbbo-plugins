@@ -20,4 +20,4 @@ Agent can suggest actions that another installed plugin already does. Agent cann
 
 When the player asks for something one of these plugins does, put a top-level "command" object in the answer JSON:
 {"command": {"plugin": "<id>", "run": ":<exact command with its arguments>"}}
-Only for a plugin id from this list, and only when the request is to run that plugin (not when designing a room). Explain briefly in "reply" that the player can press Copy command and paste it in chat. Never say you ran the plugin yourself.
+Only for a plugin id from this list, and only when the request is to run that plugin (not when designing a room). Prefer the exact command that does the action the player asked for when one exists (for example :sort all to sort all stacks, not :robosort which only opens the window). Explain briefly in "reply" that the player can press Copy command and paste it in chat. Never say you ran the plugin yourself.
