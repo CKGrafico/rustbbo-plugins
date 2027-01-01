@@ -745,6 +745,22 @@ impl Aideas {
             } else if hidden && self.hide_room && self.ghosts {
                 Things::Furni.hide();
             }
+            ui.fold("Sources", |ui| {
+                ui.text("Furniture and wired knowledge is based on these fan sites:").small();
+                for (name, address) in [
+                    ("WiredSnippets", "https://wiredsnippets.com/"),
+                    ("Habbox Wiki", "https://habboxwiki.com/"),
+                    ("HabbOne Furnidex", "https://www.habbone.fr/furnidex"),
+                    ("HabbOne WIRED Wiki", "https://www.habbone.fr/wiki/wired"),
+                    ("HabboBites Wired Guides", "https://www.habbobites.com/articles/wired-guides"),
+                    ("EASYWIRED", "https://www.easywired.de/"),
+                    ("Habborator Furniture Charts", "https://habborator.org/furniture/"),
+                ] {
+                    if ui.link(name).clicked() {
+                        Web.open(address);
+                    }
+                }
+            });
         });
         match Room.info() {
             Some(room) => {

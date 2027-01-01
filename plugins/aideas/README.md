@@ -44,3 +44,16 @@ The bot is drawn in code (no image assets): it floats, blinks and looks around; 
 cargo plugin check
 cargo plugin dev
 ```
+
+
+## Sources
+
+Furniture and wired knowledge draws on these international fan sites (linked in Settings):
+
+- https://wiredsnippets.com/ — WiredSnippets, wired guides, overviews and interactive courses
+- https://habboxwiki.com/ — Habbox Wiki, furni listings and catalogs
+- https://www.habbone.fr/furnidex — HabbOne Furnidex, every furni across the hotels
+- https://www.habbone.fr/wiki/wired — HabbOne WIRED Wiki, every wired box, its settings and behaviour
+- https://www.habbobites.com/articles/wired-guides — HabboBites Wired Guides
+- https://www.easywired.de/ — EASYWIRED, German wired tutorials and articles
+- https://habborator.org/furniture/ — Habborator Furniture Charts
