@@ -54,7 +54,7 @@ fn it_asks_for_the_key_before_spending_anything() {
 }
 
 #[test]
-fn a_plan_is_shown_with_ghosts_and_copied_as_a_preset() {
+fn a_plan_is_shown_with_blueprints_and_copied_as_a_preset() {
     let mut client = room_with_furniture();
     let mut window = client.open(Aideas::PANEL);
     window.write("Describe the room you want", "A cosy corner");
@@ -78,6 +78,24 @@ fn a_plan_is_shown_with_ghosts_and_copied_as_a_preset() {
 }
 
 #[test]
+fn models_are_listed_from_the_api_key_and_can_be_refreshed() {
+    let mut client = Client::with(Aideas { api_key: "test-key".to_owned(), ..Default::default() });
+    {
+        let mut window = client.open(Aideas::PANEL);
+        window.click("Settings");
+        window.click("Refresh models");
+    }
+    client.page_replies_json(MODELS_GO, 200, r#"{"data":[{"id":"model-b"},{"id":"model-a"},{"id":"model-b"}]}"#);
+    assert_eq!(client.plugin().models, vec!["model-a", "model-b"]);
+    {
+        let mut window = client.open(Aideas::PANEL);
+        window.click("Refresh models");
+    }
+    client.page_replies_json(MODELS_GO, 200, r#"{"data":[{"id":"model-c"}]}"#);
+    assert_eq!(client.plugin().models, vec!["model-c"]);
+}
+
+#[test]
 fn a_refused_request_shows_what_the_page_said() {
     let mut client = room_with_furniture();
     let mut window = client.open(Aideas::PANEL);
@@ -90,7 +108,7 @@ fn a_refused_request_shows_what_the_page_said() {
 }
 
 #[test]
-fn ghosts_are_only_shown_while_the_switch_is_on() {
+fn blueprints_are_only_shown_while_the_switch_is_on() {
     let mut client = Client::with(Aideas {
         api_key: "test-key".to_owned(),
         show_ghosts: false,
@@ -106,9 +124,9 @@ fn ghosts_are_only_shown_while_the_switch_is_on() {
     window.click("Send");
     client.page_replies_json(ENDPOINT, 200, &response("Here it is", &[("sofa_blue", 2, 3, 4)]));
     assert!(!client.plugin().ghosts);
-    client.open(Aideas::PANEL).toggle("Show as ghosts");
+    client.open(Aideas::PANEL).toggle("Show as blueprints");
     assert!(client.plugin().ghosts);
-    client.open(Aideas::PANEL).toggle("Show as ghosts");
+    client.open(Aideas::PANEL).toggle("Show as blueprints");
     assert!(!client.plugin().ghosts);
 }
 

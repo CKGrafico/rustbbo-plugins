@@ -12,7 +12,6 @@
   "A cosy reading corner with what I have": "Un coin lecture cosy avec ce que j'ai",
   "{} pieces": "{} pièces",
   "{} pieces cannot be placed and were left out": "{} pièces ne peuvent pas être placées et ont été omises",
-  "Show as ghosts": "Afficher comme fantômes",
   "Copy preset": "Copier le preset",
   "Copied. Open Ezbuilder, choose From clipboard, and paste it. Presets reads it from presets.data.": "Copié. Ouvre Ezbuilder, choisis From clipboard et colle-le. Presets le lit depuis presets.data.",
   "Aideas only plans; Ezbuilder or Presets builds it.": "Aideas ne fait que planifier ; Ezbuilder ou Presets le construit.",
@@ -33,7 +32,6 @@
   "Pieces": "Pièces",
   "Hi, I'm Aideas. Paste your OpenCode API key to start designing rooms.": "Salut, je suis Aideas. Colle ta clé API OpenCode pour commencer à concevoir des apparts.",
   "AI room assistant": "Assistant d'appart IA",
-  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with ghosts so you can see it before building it.": "Salut, je suis Aideas. Dis-moi comment tu veux ton appart et je le dessine avec des fantômes pour que tu le voies avant de le construire.",
   "Try one of these": "Essaie l'une de celles-ci",
   "Design a cosy reading corner": "Conçois un coin lecture cosy",
   "Raise everything 2 blocks": "Lève tout de 2 blocs",
@@ -54,6 +52,9 @@
   "Cherry": "Cerise",
   "Honey": "Miel",
   "Asks Aideas a question or a room design and opens the chat.": "Pose une question à Aideas ou demande un design d'appart et ouvre le chat.",
-  "Hide the room behind the ghosts": "Masquer l'appart derrière les fantômes",
-  "Include Builders Club": "Inclure le Builders Club"
+  "Include Builders Club": "Inclure le Builders Club",
+  "Refresh models": "Actualiser les modèles",
+  "Show as blueprints": "Afficher comme plans",
+  "Hide the room behind the blueprints": "Masquer l'appart derrière les plans",
+  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Salut, je suis Aideas. Dis-moi comment tu veux ton appart et je le dessine avec des plans pour que tu le voies avant de le construire."
 }

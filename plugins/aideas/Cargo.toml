@@ -21,21 +21,21 @@ fi = "Aideas"
 tr = "Aideas"
 
 [package.metadata.plugin.description]
-en = "Designs your room with AI, shows it as ghosts in the room and copies it as a preset for Ezbuilder or Presets"
-es = "Diseña tu sala con IA, la muestra con fantasmas en la sala y la copia como preset para Ezbuilder o Presets"
-pt = "Desenha o seu quarto com IA, mostra-o como fantasmas no quarto e copia-o como um preset para o Ezbuilder ou o Presets"
-de = "Gestaltet deinen Raum mit KI, zeigt ihn als Geister im Raum und kopiert ihn als Preset für Ezbuilder oder Presets"
-fr = "Conçoit ton appart avec l'IA, l'affiche comme des fantômes dans l'appart et le copie comme preset pour Ezbuilder ou Presets"
-it = "Progetta la tua stanza con l'IA, la mostra come fantasmi nella stanza e la copia come preset per Ezbuilder o Presets"
-nl = "Ontwerpt je kamer met AI, toont die als geesten in de kamer en kopieert die als preset voor Ezbuilder of Presets"
-fi = "Suunnittelee huoneesi tekoälyllä, näyttää sen haamuina huoneessa ja kopioi sen esiasetuksena Ezbuilderille tai Presetsille"
-tr = "Odanı yapay zekâ ile tasarlar, odada hayalet olarak gösterir ve Ezbuilder veya Presets için ön ayar olarak kopyalar"
+en = "Designs your room with AI, shows it as blueprints in the room and copies it as a preset for Ezbuilder or Presets"
+es = "Diseña tu sala con IA, la muestra como planos en la sala y la copia como preset para Ezbuilder o Presets"
+pt = "Desenha o seu quarto com IA, mostra-o como plantas no quarto e copia-o como um preset para o Ezbuilder ou o Presets"
+de = "Gestaltet deinen Raum mit KI, zeigt ihn als Blaupausen im Raum und kopiert ihn als Preset für Ezbuilder oder Presets"
+fr = "Conçoit ton appart avec l'IA, l'affiche comme des plans dans l'appart et le copie comme preset pour Ezbuilder ou Presets"
+it = "Progetta la tua stanza con l'IA, la mostra come progetti nella stanza e la copia come preset per Ezbuilder o Presets"
+nl = "Ontwerpt je kamer met AI, toont die als blauwdrukken in de kamer en kopieert die als preset voor Ezbuilder of Presets"
+fi = "Suunnittelee huoneesi tekoälyllä, näyttää sen suunnitelmina huoneessa ja kopioi sen esiasetuksena Ezbuilderille tai Presetsille"
+tr = "Odanı yapay zekâ ile tasarlar, odada plan olarak gösterir ve Ezbuilder veya Presets için ön ayar olarak kopyalar"
 
 [package.metadata.plugin.details]
 en = """
 Describe the room you want and Aideas asks an AI model to design it with the furniture in the room and, if you allow it, the one you own in your inventory and the one the Builders Club lends in the room.
 
-- You see the proposed pieces as ghosts in the room, only for you
+- You see the proposed pieces as blueprints in the room, only for you
 - Copy the result as a G-Presets JSON and paste it in Ezbuilder with From clipboard, or leave it in presets.data for Presets
 - Aideas never moves, uses or places anything: it only designs
 - The API key is kept in a file of the plugin on this computer, apart from its settings, and only goes to OpenCode
@@ -45,7 +45,7 @@ Commands: :aideas."""
 es = """
 Describe la sala que quieres y Aideas le pide a un modelo de IA que la diseñe con los furnis que hay en la sala y, si lo permites, con los que tienes en tu inventario y los que presta el Builders Club en la sala.
 
-- Ves las piezas propuestas como fantasmas en la sala, solo para ti
+- Ves las piezas propuestas como planos en la sala, solo para ti
 - Copia el resultado como JSON de G-Presets y pégalo en Ezbuilder con From clipboard, o déjalo en presets.data para Presets
 - Aideas nunca mueve, usa ni coloca nada: solo diseña
 - La clave de la API se guarda en un archivo del plugin en este ordenador, aparte de sus ajustes, y solo va a OpenCode
@@ -55,7 +55,7 @@ Comandos: :aideas."""
 pt = """
 Descreva o quarto que você quer e a Aideas pede a um modelo de IA que o desenhe com os móveis do quarto e, se você permitir, com os que você tem no seu inventário.
 
-- Você vê as peças propostas como fantasmas no quarto, só para você
+- Você vê as peças propostas como plantas no quarto, só para você
 - Copie o resultado como JSON de G-Presets e cole-o no Ezbuilder com From clipboard, ou deixe-o em presets.data para o Presets
 - A Aideas nunca move, usa nem coloca nada: só desenha
 - A chave da API fica num arquivo do plugin neste computador, separada das suas configurações, e só vai para o OpenCode
@@ -65,7 +65,7 @@ Comandos: :aideas."""
 de = """
 Beschreibe den Raum, den du willst, und Aideas bittet ein KI-Modell, ihn mit den Möbeln im Raum und, wenn du es erlaubst, mit denen in deinem Inventar zu gestalten.
 
-- Du siehst die vorgeschlagenen Stücke als Geister im Raum, nur für dich
+- Du siehst die vorgeschlagenen Stücke als Blaupausen im Raum, nur für dich
 - Kopiere das Ergebnis als G-Presets-JSON und füge es in Ezbuilder mit From clipboard ein, oder lege es für Presets in presets.data ab
 - Aideas bewegt, benutzt oder platziert nie etwas: es gestaltet nur
 - Der API-Schlüssel wird in einer Datei des Plugins auf diesem Computer gespeichert, getrennt von den Einstellungen, und geht nur an OpenCode
@@ -75,7 +75,7 @@ Befehle: :aideas."""
 fr = """
 Décris l'appart que tu veux et Aideas demande à un modèle d'IA de le concevoir avec les meubles de l'appart et, si tu le permets, ceux de ton inventaire.
 
-- Tu vois les pièces proposées comme des fantômes dans l'appart, rien que pour toi
+- Tu vois les pièces proposées comme des plans dans l'appart, rien que pour toi
 - Copie le résultat en JSON G-Presets et colle-le dans Ezbuilder avec From clipboard, ou laisse-le dans presets.data pour Presets
 - Aideas ne déplace, n'utilise et ne place jamais rien : il conçoit seulement
 - La clé API est gardée dans un fichier du plugin sur cet ordinateur, à part de ses réglages, et ne va qu'à OpenCode
@@ -85,7 +85,7 @@ Commandes : :aideas."""
 it = """
 Descrivi la stanza che vuoi e Aideas chiede a un modello di IA di progettarla con i mobili della stanza e, se lo permetti, con quelli del tuo inventario.
 
-- Vedi i pezzi proposti come fantasmi nella stanza, solo per te
+- Vedi i pezzi proposti come progetti nella stanza, solo per te
 - Copia il risultato come JSON di G-Presets e incollalo in Ezbuilder con From clipboard, oppure lascialo in presets.data per Presets
 - Aideas non sposta, usa né posiziona mai nulla: progetta soltanto
 - La chiave API è tenuta in un file del plugin su questo computer, separata dalle sue impostazioni, e va solo a OpenCode
@@ -95,7 +95,7 @@ Comandi: :aideas."""
 nl = """
 Beschrijf de kamer die je wilt en Aideas vraagt een AI-model om deze te ontwerpen met de meubels in de kamer en, als je het toestaat, met die uit je inventaris.
 
-- Je ziet de voorgestelde stukken als geesten in de kamer, alleen voor jou
+- Je ziet de voorgestelde stukken als blauwdrukken in de kamer, alleen voor jou
 - Kopieer het resultaat als G-Presets-JSON en plak het in Ezbuilder met From clipboard, of laat het in presets.data staan voor Presets
 - Aideas verplaatst, gebruikt of plaatst nooit iets: het ontwerpt alleen
 - De API-sleutel wordt bewaard in een bestand van de plugin op deze computer, los van de instellingen, en gaat alleen naar OpenCode
@@ -105,7 +105,7 @@ Opdrachten: :aideas."""
 fi = """
 Kuvaile huone, jonka haluat, ja Aideas pyytää tekoälymallia suunnittelemaan sen huoneen kalusteilla ja, jos sallit, myös varastossasi olevilla.
 
-- Näet ehdotetut palat haamuina huoneessa, vain itsellesi
+- Näet ehdotetut palat suunnitelmina huoneessa, vain itsellesi
 - Kopioi tulos G-Presets-JSONina ja liitä se Ezbuilderiin kohdasta From clipboard, tai jätä se tiedostoon presets.data Presetsille
 - Aideas ei koskaan siirrä, käytä eikä aseta mitään: se vain suunnittelee
 - API-avain säilytetään tämän lisäosan tiedostossa tällä tietokoneella, erillään asetuksista, ja se menee vain OpenCodelle
@@ -115,7 +115,7 @@ Komennot: :aideas."""
 tr = """
 İstediğin odayı tarif et; Aideas bir yapay zekâ modelinden odadaki mobilyalarla ve izin verirsen envanterindekilerle de onu tasarlamasını ister.
 
-- Önerilen parçaları odada hayalet olarak görürsün, yalnızca sen
+- Önerilen parçaları odada plan olarak görürsün, yalnızca sen
 - Sonucu G-Presets JSON olarak kopyala ve Ezbuilder'da From clipboard ile yapıştır ya da Presets için presets.data içinde bırak
 - Aideas hiçbir şeyi taşımaz, kullanmaz veya yerleştirmez: yalnızca tasarlar
 - API anahtarı bu bilgisayarda eklentinin bir dosyasında, ayarlarından ayrı saklanır ve yalnızca OpenCode'a gider
@@ -131,7 +131,7 @@ shop = { en = "To answer your questions about marketplace prices and how many fu
 
 [package.metadata.plugin.permissions.web]
 hosts = ["opencode.ai"]
-methods = ["POST"]
+methods = ["GET", "POST"]
 headers = ["Authorization", "x-opencode-session"]
 en = "To ask OpenCode for room designs"
 es = "Para pedirle a OpenCode diseños de salas"
@@ -145,7 +145,7 @@ tr = "OpenCode'dan oda tasarımları istemek için"
 does = { en = "Sends what you write, the room size and a short list of its furniture codes, tiles and rotations; if Include my inventory is on, also your inventory codes, names, sizes and counts, and market prices it asked for. Never your name, chat, messages or tickets.", es = "Envía lo que escribes, el tamaño de la sala y una lista corta de códigos, casillas y giros de sus furnis; si Incluir mi inventario está activo, también códigos, nombres, tamaños y cantidades de tu inventario, y los precios del mercadillo. Nunca tu nombre, chat, mensajes ni tickets.", pt = "Envia o que escreve, o tamanho do quarto e uma lista curta dos códigos, casas e giros dos móveis; se Incluir o meu inventário estiver ligado, também os códigos, nomes, tamanhos e quantidades do inventário e os preços do mercado. Nunca o seu nome, chat, mensagens nem tickets.", de = "Sendet, was du schreibst, die Raumgröße und eine kurze Liste der Codes, Felder und Drehungen seiner Möbel; wenn Mein Inventar einschließen an ist, auch Codes, Namen, Größen und Mengen deines Inventars und die Marktpreise. Nie deinen Namen, Chat, Nachrichten oder Tickets.", fr = "Envoie ce que tu écris, la taille de l'appart et une courte liste des codes, cases et rotations de ses meubles ; si Inclure mon inventaire est activé, aussi les codes, noms, tailles, quantités de ton inventaire et les prix du marché. Jamais ton nom, le chat, des messages ni des tickets.", it = "Invia quello che scrivi, la dimensione della stanza e una breve lista dei codici, caselle e rotazioni dei mobili; se Includi il mio inventario è attivo, anche codici, nomi, dimensioni, quantità del tuo inventario e i prezzi del mercatino. Mai il tuo nome, la chat, messaggi o ticket.", nl = "Stuurt wat je schrijft, de kamergrootte en een korte lijst van de codes, tegels en rotaties van de meubels; als Mijn inventaris meenemen aan staat, ook codes, namen, maten, aantallen van je inventaris en marktplaatsprijzen. Nooit je naam, chat, berichten of tickets.", fi = "Lähettää kirjoittamasi, huoneen koon ja lyhyen luettelon kalusteiden koodeista, ruuduista ja kierroista; jos Sisällytä varastoni on päällä, myös varastosi koodit, nimet, koot, määrät ja markkinahinnat. Ei koskaan nimeäsi, chattia, viestejä tai lippuja.", tr = "Yazdıklarını, odanın boyutunu ve mobilyalarının kodları, kareleri ve dönüşlerinden kısa bir listeyi gönderir; Envanterimi dahil et açıksa envanter kodlarını, adlarını, boyutlarını, sayılarını ve pazar fiyatlarını da gönderir. Adını, sohbeti, mesajları veya biletleri asla göndermez." }
 
 [package.metadata.plugin.news]
-"0.1.0" = { en = "First version: describe a room, see the plan as ghosts and copy it as a G-Presets JSON for Ezbuilder or Presets.", es = "Primera versión: describe una sala, mira el plan como fantasmas y cópialo como JSON de G-Presets para Ezbuilder o Presets.", pt = "Primeira versão: descreva um quarto, veja o plano como fantasmas e copie-o como JSON de G-Presets para o Ezbuilder ou o Presets.", de = "Erste Version: Beschreibe einen Raum, sieh den Plan als Geister und kopiere ihn als G-Presets-JSON für Ezbuilder oder Presets.", fr = "Première version : décris un appart, vois le plan comme des fantômes et copie-le en JSON G-Presets pour Ezbuilder ou Presets.", it = "Prima versione: descrivi una stanza, guarda il piano come fantasmi e copialo come JSON di G-Presets per Ezbuilder o Presets.", nl = "Eerste versie: beschrijf een kamer, bekijk het plan als geesten en kopieer het als G-Presets-JSON voor Ezbuilder of Presets.", fi = "Ensimmäinen versio: kuvaile huone, katso suunnitelma haamuina ja kopioi se G-Presets-JSONina Ezbuilderille tai Presetsille.", tr = "İlk sürüm: bir odayı tarif et, planı hayalet olarak gör ve Ezbuilder veya Presets için G-Presets JSON olarak kopyala." }
+"0.1.0" = { en = "First version: describe a room, see the plan as blueprints and copy it as a G-Presets JSON for Ezbuilder or Presets.", es = "Primera versión: describe una sala, mira el plan como planos y cópialo como JSON de G-Presets para Ezbuilder o Presets.", pt = "Primeira versão: descreva um quarto, veja o plano como plantas e copie-o como JSON de G-Presets para o Ezbuilder ou o Presets.", de = "Erste Version: Beschreibe einen Raum, sieh den Plan als Blaupausen und kopiere ihn als G-Presets-JSON für Ezbuilder oder Presets.", fr = "Première version : décris un appart, vois le plan comme des plans et copie-le en JSON G-Presets pour Ezbuilder ou Presets.", it = "Prima versione: descrivi una stanza, guarda il piano come progetti e copialo come JSON di G-Presets per Ezbuilder o Presets.", nl = "Eerste versie: beschrijf een kamer, bekijk het plan als blauwdrukken en kopieer het als G-Presets-JSON voor Ezbuilder of Presets.", fi = "Ensimmäinen versio: kuvaile huone, katso suunnitelma suunnitelmina ja kopioi se G-Presets-JSONina Ezbuilderille tai Presetsille.", tr = "İlk sürüm: bir odayı tarif et, planı plan olarak gör ve Ezbuilder veya Presets için G-Presets JSON olarak kopyala." }
 
 [lib]
 crate-type = ["cdylib"]

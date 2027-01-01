@@ -1,6 +1,6 @@
 # Aideas
 
-Designs your room with AI in a chat, shows the plan as blue ghosts in the room and copies it as a preset for **Ezbuilder** or **Presets**.
+Designs your room with AI in a chat, shows the plan as blue blueprints in the room and copies it as a preset for **Ezbuilder** or **Presets**.
 
 Made by CKGrafico. Needs Rustbbo with the plugins API and the `inventory`, `clipboard`, `shop` and `web` permissions.
 
@@ -12,7 +12,7 @@ Made by CKGrafico. Needs Rustbbo with the plugins API and the `inventory`, `clip
 4. Aideas sends the conversation, the room size and a compact list of the furniture in the room (and of your inventory and the furniture the Builders Club lends in the room, if you allow them) to OpenCode. The conversation is remembered, so you can refine the room: *move that chair to the corner*, *raise everything 2 blocks*, *put a lamp on the table*.
 5. You can also ask questions: *how much is that dragon worth?*, *how many plants like this one are for sale now?*. Aideas asks the hotel marketplace for the prices and offers of that piece and answers with the data.
 6. The answer is validated: only furniture that exists in the room or in your inventory, inside the room, with no more pieces than you have and with its height. Pieces that cannot be placed are left out and counted. Questions that do not change the layout keep the current plan.
-7. The plan is shown in the chat and as **blue ghost furniture in the room**, only for you: you see it before building it. The bot skips/blinks while idle and shows little dots while thinking.
+7. The plan is shown in the chat and as **blue blueprint furniture in the room**, only for you: you see it before building it. The bot skips/blinks while idle and shows little dots while thinking.
 8. **Copy preset** copies a G-Presets JSON (with heights in `z`). Use **Ezbuilder -> Library -> From clipboard** and paste it, or leave the file in `presets.data` and restart for **Presets**.
 
 Aideas never moves, uses, places or picks up anything, and never speaks, walks or trades. The builders do that, with their own checks and your rights.
@@ -26,8 +26,8 @@ Aideas never moves, uses, places or picks up anything, and never speaks, walks o
 - **Include Builders Club**: sends the codes, names and sizes of the furniture the Builders Club lends in the room. Default on.
 - **Bot shape**: Circle, Squircle, Pebble or Hexagon (like the botijo editor). Default Circle.
 - **Bot colour**: Mint, Sky, Cobalt, Lilac, Bubblegum, Cherry, Honey or Lime, with a soft gradient. Default Mint.
-- **Show as ghosts**: shows or hides the proposed furniture in the room.
-- **Hide the room behind the ghosts**: on by default; hides the room's own furniture for you only while the ghosts are shown, so the proposal is seen clean. Off shows the ghosts over the real room.
+- **Show as blueprints**: shows or hides the proposed furniture in the room.
+- **Hide the room behind the blueprints**: on by default; hides the room's own furniture for you only while the blueprints are shown, so the proposal is seen clean. Off shows the blueprints over the real room.
 
 The bot is drawn in code (no image assets): it floats, blinks and looks around; while thinking it cycles through four loading animations (bouncing dots, orbit spinner, pulse ring, scanning look with orbiting dots), celebrates with a hop and happy eyes when an answer arrives, and shows a red pulse when something fails.
 

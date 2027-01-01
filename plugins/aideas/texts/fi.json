@@ -12,7 +12,6 @@
   "A cosy reading corner with what I have": "Viihtyisä lukunurkkaus sillä, mitä minulla on",
   "{} pieces": "{} kappaletta",
   "{} pieces cannot be placed and were left out": "{} kappaletta ei voi sijoittaa ja ne jätettiin pois",
-  "Show as ghosts": "Näytä haamuina",
   "Copy preset": "Kopioi esiasetus",
   "Copied. Open Ezbuilder, choose From clipboard, and paste it. Presets reads it from presets.data.": "Kopioitu. Avaa Ezbuilder, valitse From clipboard ja liitä se. Presets lukee sen tiedostosta presets.data.",
   "Aideas only plans; Ezbuilder or Presets builds it.": "Aideas vain suunnittelee; Ezbuilder tai Presets rakentaa sen.",
@@ -33,7 +32,6 @@
   "Pieces": "Palat",
   "Hi, I'm Aideas. Paste your OpenCode API key to start designing rooms.": "Hei, olen Aideas. Liitä OpenCode-API-avaimesi aloittaaksesi huoneiden suunnittelun.",
   "AI room assistant": "Tekoälyhuoneavustaja",
-  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with ghosts so you can see it before building it.": "Hei, olen Aideas. Kerro, millaisen huoneen haluat, niin piirrän sen haamuina, jotta näet sen ennen rakentamista.",
   "Try one of these": "Kokeile jotain näistä",
   "Design a cosy reading corner": "Suunnittele viihtyisä lukunurkkaus",
   "Raise everything 2 blocks": "Nosta kaikkea 2 palikkaa",
@@ -54,6 +52,9 @@
   "Cherry": "Kirsikka",
   "Honey": "Hunaja",
   "Asks Aideas a question or a room design and opens the chat.": "Kysyy Aideakselta kysymyksen tai huonesuunnitelman ja avaa chatin.",
-  "Hide the room behind the ghosts": "Piilota huone haamujen taakse",
-  "Include Builders Club": "Sisällytä Builders Club"
+  "Include Builders Club": "Sisällytä Builders Club",
+  "Refresh models": "Päivitä mallit",
+  "Show as blueprints": "Näytä suunnitelmina",
+  "Hide the room behind the blueprints": "Piilota huone suunnitelmien taakse",
+  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Hei, olen Aideas. Kerro, millaisen huoneen haluat, niin piirrän sen suunnitelmina, jotta näet sen ennen rakentamista."
 }

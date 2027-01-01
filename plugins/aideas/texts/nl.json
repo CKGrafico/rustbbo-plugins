@@ -12,7 +12,6 @@
   "A cosy reading corner with what I have": "Een gezellige leeshoek met wat ik heb",
   "{} pieces": "{} stuks",
   "{} pieces cannot be placed and were left out": "{} stuks kunnen niet geplaatst worden en zijn weggelaten",
-  "Show as ghosts": "Als geesten tonen",
   "Copy preset": "Preset kopiëren",
   "Copied. Open Ezbuilder, choose From clipboard, and paste it. Presets reads it from presets.data.": "Gekopieerd. Open Ezbuilder, kies From clipboard en plak het. Presets leest het uit presets.data.",
   "Aideas only plans; Ezbuilder or Presets builds it.": "Aideas plant alleen; Ezbuilder of Presets bouwt het.",
@@ -33,7 +32,6 @@
   "Pieces": "Stuks",
   "Hi, I'm Aideas. Paste your OpenCode API key to start designing rooms.": "Hoi, ik ben Aideas. Plak je OpenCode-API-sleutel om kamers te gaan ontwerpen.",
   "AI room assistant": "AI-kamerassistent",
-  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with ghosts so you can see it before building it.": "Hoi, ik ben Aideas. Vertel me hoe je je kamer wilt en ik teken die met geesten zodat je hem ziet voordat je hem bouwt.",
   "Try one of these": "Probeer een van deze",
   "Design a cosy reading corner": "Ontwerp een gezellige leeshoek",
   "Raise everything 2 blocks": "Verhoog alles met 2 blokken",
@@ -54,6 +52,9 @@
   "Cherry": "Kers",
   "Honey": "Honing",
   "Asks Aideas a question or a room design and opens the chat.": "Vraagt Aideas iets of om een kamerontwerp en opent de chat.",
-  "Hide the room behind the ghosts": "Verberg de kamer achter de geesten",
-  "Include Builders Club": "Builders Club meenemen"
+  "Include Builders Club": "Builders Club meenemen",
+  "Refresh models": "Modellen vernieuwen",
+  "Show as blueprints": "Als blauwdrukken tonen",
+  "Hide the room behind the blueprints": "Verberg de kamer achter de blauwdrukken",
+  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Hoi, ik ben Aideas. Vertel me hoe je je kamer wilt en ik teken die met blauwdrukken zodat je hem ziet voordat je hem bouwt."
 }

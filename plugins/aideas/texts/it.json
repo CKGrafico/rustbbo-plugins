@@ -12,7 +12,6 @@
   "A cosy reading corner with what I have": "Un angolo lettura accogliente con quello che ho",
   "{} pieces": "{} pezzi",
   "{} pieces cannot be placed and were left out": "{} pezzi non possono essere posizionati e sono stati lasciati fuori",
-  "Show as ghosts": "Mostra come fantasmi",
   "Copy preset": "Copia preset",
   "Copied. Open Ezbuilder, choose From clipboard, and paste it. Presets reads it from presets.data.": "Copiato. Apri Ezbuilder, scegli From clipboard e incollalo. Presets lo legge da presets.data.",
   "Aideas only plans; Ezbuilder or Presets builds it.": "Aideas pianifica soltanto; Ezbuilder o Presets lo costruisce.",
@@ -33,7 +32,6 @@
   "Pieces": "Pezzi",
   "Hi, I'm Aideas. Paste your OpenCode API key to start designing rooms.": "Ciao, sono Aideas. Incolla la tua chiave API di OpenCode per iniziare a progettare stanze.",
   "AI room assistant": "Assistente stanza IA",
-  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with ghosts so you can see it before building it.": "Ciao, sono Aideas. Dimmi come vuoi la tua stanza e la disegno con dei fantasmi così la vedi prima di costruirla.",
   "Try one of these": "Prova una di queste",
   "Design a cosy reading corner": "Progetta un angolo lettura accogliente",
   "Raise everything 2 blocks": "Alza tutto di 2 blocchi",
@@ -54,6 +52,9 @@
   "Cherry": "Ciliegia",
   "Honey": "Miele",
   "Asks Aideas a question or a room design and opens the chat.": "Chiede ad Aideas una domanda o un progetto di stanza e apre la chat.",
-  "Hide the room behind the ghosts": "Nascondi la stanza dietro i fantasmi",
-  "Include Builders Club": "Includi il Builders Club"
+  "Include Builders Club": "Includi il Builders Club",
+  "Refresh models": "Aggiorna modelli",
+  "Show as blueprints": "Mostra come progetti",
+  "Hide the room behind the blueprints": "Nascondi la stanza dietro i progetti",
+  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Ciao, sono Aideas. Dimmi come vuoi la tua stanza e la disegno con dei progetti così la vedi prima di costruirla."
 }

@@ -12,7 +12,6 @@
   "A cosy reading corner with what I have": "Un rincón de lectura acogedor con lo que tengo",
   "{} pieces": "{} piezas",
   "{} pieces cannot be placed and were left out": "{} piezas no se pueden colocar y se han dejado fuera",
-  "Show as ghosts": "Mostrar como fantasmas",
   "Copy preset": "Copiar preset",
   "Copied. Open Ezbuilder, choose From clipboard, and paste it. Presets reads it from presets.data.": "Copiado. Abre Ezbuilder, elige From clipboard y pégalo. Presets lo lee desde presets.data.",
   "Aideas only plans; Ezbuilder or Presets builds it.": "Aideas solo planea; Ezbuilder o Presets lo construye.",
@@ -33,7 +32,6 @@
   "Pieces": "Piezas",
   "Hi, I'm Aideas. Paste your OpenCode API key to start designing rooms.": "Hola, soy Aideas. Pega tu clave de la API de OpenCode para empezar a diseñar salas.",
   "AI room assistant": "Asistente de salas con IA",
-  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with ghosts so you can see it before building it.": "Hola, soy Aideas. Cuéntame cómo quieres tu sala y la dibujaré con fantasmas para que la veas antes de construirla.",
   "Try one of these": "Prueba con una de estas",
   "Design a cosy reading corner": "Diseña un rincón de lectura acogedor",
   "Raise everything 2 blocks": "Sube todo 2 bloques",
@@ -54,6 +52,9 @@
   "Cherry": "Cereza",
   "Honey": "Miel",
   "Asks Aideas a question or a room design and opens the chat.": "Pregunta a Aideas o pídele un diseño de sala y abre el chat.",
-  "Hide the room behind the ghosts": "Ocultar la sala detrás de los fantasmas",
-  "Include Builders Club": "Incluir Builders Club"
+  "Include Builders Club": "Incluir Builders Club",
+  "Refresh models": "Actualizar modelos",
+  "Show as blueprints": "Mostrar como planos",
+  "Hide the room behind the blueprints": "Ocultar la sala detrás de los planos",
+  "Hi, I'm Aideas. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Hola, soy Aideas. Cuéntame cómo quieres tu sala y la dibujaré con planos para que la veas antes de construirla."
 }

@@ -8,14 +8,18 @@ mod tests;
 use std::collections::BTreeMap;
 
 use plugins::prelude::*;
+use serde::Deserialize;
 
 use crate::plan::Piece;
 use crate::prompt::{ApiError, ChatResponse, Message, request, user_content};
 
 const ENDPOINT_GO: &str = "https://opencode.ai/inference/go/openai/v1/chat/completions";
 const ENDPOINT_PAY: &str = "https://opencode.ai/inference/openai/v1/chat/completions";
+const MODELS_GO: &str = "https://opencode.ai/inference/go/openai/v1/models";
+const MODELS_PAY: &str = "https://opencode.ai/inference/openai/v1/models";
 const KEY_FILE: &str = "key.json";
 const TAG: &str = "chat";
+const MODELS_TAG: &str = "models";
 const MOST_TURNS: usize = 6;
 const BLUEPRINT_TINT: Color = Color::of(0xA8E6FF);
 const BLUEPRINT_OUTLINE: Color = Color::of(0x2F9BFF);
@@ -34,6 +38,13 @@ impl Billing {
         match self {
             Self::Go => ENDPOINT_GO,
             Self::PayAsYouGo => ENDPOINT_PAY,
+        }
+    }
+
+    fn models_endpoint(self) -> &'static str {
+        match self {
+            Self::Go => MODELS_GO,
+            Self::PayAsYouGo => MODELS_PAY,
         }
     }
 }
@@ -85,6 +96,18 @@ impl BotColor {
             Self::Lime => (Color::of(0xf2ffd6), Color::of(0xa5dc3a), Color::of(0x6fa21f), Color::of(0x3f5f10)),
         }
     }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+struct ModelInfo {
+    id: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+struct ModelList {
+    data: Vec<ModelInfo>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -153,6 +176,14 @@ struct Aideas {
     retried: bool,
     #[skip]
     joy_until: Option<Duration>,
+    #[skip]
+    models: Vec<String>,
+    #[skip]
+    loading_models: bool,
+    #[skip]
+    models_error: String,
+    #[skip]
+    models_asked: bool,
 }
 
 impl Aideas {
@@ -370,6 +401,59 @@ impl Aideas {
         self.joy_until = Some(Clock.open_for() + Duration::from_millis(1800));
     }
 
+    fn load_models(&mut self) {
+        let key = self.api_key.trim().to_owned();
+        if key.is_empty() || self.loading_models {
+            return;
+        }
+        self.loading_models = true;
+        self.models_error.clear();
+        Web.request(
+            &Request::get(self.billing.models_endpoint())
+                .header("Authorization", format!("Bearer {key}"))
+                .tag(MODELS_TAG),
+        );
+    }
+
+    fn finish_models(&mut self, reply: &WebReply) {
+        self.loading_models = false;
+        if !reply.is_fine() {
+            let from_page = reply.json::<ApiError>().map(|error| error.error.message).unwrap_or_default();
+            self.models_error = if from_page.trim().is_empty() {
+                reply.failure.clone().unwrap_or_else(|| format!("The page answered {}", reply.status))
+            } else {
+                from_page
+            };
+            return;
+        }
+        let Some(list) = reply.json::<ModelList>() else {
+            self.models_error = "The answer was not understood".to_owned();
+            return;
+        };
+        let mut ids: Vec<String> = list.data.into_iter().map(|item| item.id.trim().to_owned()).filter(|id| !id.is_empty()).collect();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() {
+            self.models_error = "The answer was empty".to_owned();
+            return;
+        }
+        self.models = ids;
+        if self.model.trim().is_empty() {
+            if let Some(first) = self.models.first() {
+                self.model = first.clone();
+            }
+        }
+    }
+
+    fn model_options(&self) -> Vec<String> {
+        let mut list = self.models.clone();
+        let current = self.model.trim().to_owned();
+        if !current.is_empty() && !list.contains(&current) {
+            list.insert(0, current);
+        }
+        list
+    }
+
     fn copy(&mut self) {
         if self.pieces.is_empty() {
             return;
@@ -556,6 +640,10 @@ impl Events for Aideas {
     }
 
     fn web_reply(&mut self, reply: &WebReply) {
+        if reply.tag == MODELS_TAG {
+            self.finish_models(reply);
+            return;
+        }
         if reply.tag != TAG {
             return;
         }
@@ -615,6 +703,10 @@ impl Aideas {
                 .changed();
             if changed {
                 Storage.save(KEY_FILE, &self.api_key);
+                if !self.api_key.trim().is_empty() && !self.models_asked {
+                    self.models_asked = true;
+                    self.load_models();
+                }
             }
             return;
         }
@@ -628,13 +720,26 @@ impl Aideas {
             if changed {
                 Storage.save(KEY_FILE, &self.api_key);
             }
-            ui.input("Model", &mut self.model).longest(80);
+            let options = self.model_options();
+            let mut refresh = false;
+            ui.row(|ui| {
+                ui.pick_text("Model", &mut self.model, &options);
+                if ui.button("Refresh models").busy(self.loading_models).clicked() {
+                    refresh = true;
+                }
+            });
+            if refresh {
+                self.load_models();
+            }
+            if !self.models_error.is_empty() {
+                ui.alert(Tone::Warning, self.models_error.clone());
+            }
             ui.choice("Billing", &mut self.billing);
             ui.choice("Bot shape", &mut self.shape);
             ui.choice("Bot colour", &mut self.color);
             ui.toggle("Include my inventory", &mut self.send_inventory);
             ui.toggle("Include Builders Club", &mut self.use_club);
-            let hidden = ui.toggle("Hide the room behind the ghosts", &mut self.hide_room).changed();
+            let hidden = ui.toggle("Hide the room behind the blueprints", &mut self.hide_room).changed();
             if hidden && !self.hide_room {
                 Things::Furni.clean();
             } else if hidden && self.hide_room && self.ghosts {
@@ -652,7 +757,7 @@ impl Aideas {
         let mut chosen: Option<&'static str> = None;
         ui.list(220, |ui| {
             if self.turns.is_empty() {
-                ui.text("Hi, I'm Aideas. Tell me how you want your room and I'll draw it with ghosts so you can see it before building it.").small();
+                ui.text("Hi, I'm Aideas. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.").small();
                 if !self.asking {
                     ui.text("Try one of these").small();
                     for idea in [
@@ -688,7 +793,7 @@ impl Aideas {
         if !self.pieces.is_empty() {
             ui.row(|ui| {
                 ui.text(format!("{} pieces", self.pieces.len())).bold();
-                if ui.toggle("Show as ghosts", &mut self.show_ghosts).changed() {
+                if ui.toggle("Show as blueprints", &mut self.show_ghosts).changed() {
                     if self.show_ghosts {
                         self.show();
                     } else {
