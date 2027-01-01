@@ -16,6 +16,7 @@ Agent is the Rustbbo plugin at `plugins/agent/`. It is written in Rust (WASM) wi
 - `src/guide.md` — output contract and general rules sent to the model.
 - `src/design.md` — room design playbook: process, archetypes, composition and follow-up rules.
 - `src/furni.md` — furniture knowledge rules (no invented history/rarity, colours/materials).
+- `src/furni_db.rs` and `src/furni_index.tsv` — embedded furniture index (description, colours, tags, size, rotations, states) from cebolla1's `furni-index.rar`; `tools/furni_index.py` compacts a new `furni_index.jsonl` into the table.
 - `src/market.md` — marketplace and shop rules (lookup, reading prices, room value, where to buy).
 - `src/wired.md` — wired catalogue, supported classes, recipes and design checklist.
 - `src/plugins.md` — other plugins catalogue and command suggestion rules.
@@ -79,5 +80,6 @@ Furniture and wired knowledge draws on:
 - https://www.habbobites.com/articles/wired-guides
 - https://www.easywired.de/
 - https://habborator.org/furniture/
+- The furniture index shared by cebolla1 (embedded as `src/furni_index.tsv`).
 
 When new knowledge from a website is added to `src/guide.md` or another guide, update this list, the README and the Settings `Sources` fold.

@@ -114,5 +114,6 @@
   "LM Studio (local)": "LM Studio (local)",
   "llama.cpp (local)": "llama.cpp (local)",
   "Claude Code bridge (local)": "Puente de Claude Code (local)",
-  "Agent settings": "Ajustes de Agent"
+  "Agent settings": "Ajustes de Agent",
+  "Furniture descriptions and states come from the furniture index by cebolla1.": "Las descripciones y estados de los muebles vienen del índice de muebles de cebolla1."
 }

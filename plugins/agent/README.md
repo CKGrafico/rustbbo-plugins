@@ -59,7 +59,7 @@ cargo plugin dev
 
 ## Model skills
 
-The model is trained with focused skill documents that are compiled into its prompt: `src/guide.md` (output contract), `src/design.md` (room design playbook and archetypes), `src/furni.md` (furniture knowledge rules), `src/market.md` (marketplace and shop rules), `src/wired.md` (wired catalogue, recipes and checklist) and `src/plugins.md` (other plugins and commands). `docs/agent-evals.md` lists the quality scenarios checked in demo before changing them.
+The model is trained with focused skill documents that are compiled into its prompt: `src/guide.md` (output contract), `src/design.md` (room design playbook and archetypes), `src/furni.md` (furniture knowledge rules) and `src/furni_db.rs` (the embedded furniture index that adds each piece's exact description, colours, tags, size, rotations and states to the prompt), `src/market.md` (marketplace and shop rules), `src/wired.md` (wired catalogue, recipes and checklist) and `src/plugins.md` (other plugins and commands). `docs/agent-evals.md` lists the quality scenarios checked in demo before changing them.
 
 ## Sources
 
@@ -72,3 +72,5 @@ Furniture and wired knowledge draws on these international fan sites (linked in 
 - https://www.habbobites.com/articles/wired-guides — HabboBites Wired Guides
 - https://www.easywired.de/ — EASYWIRED, German wired tutorials and articles
 - https://habborator.org/furniture/ — Habborator Furniture Charts
+
+Furniture descriptions, colours, tags and states come from the furniture index shared by cebolla1 (compacted into `src/furni_index.tsv`).

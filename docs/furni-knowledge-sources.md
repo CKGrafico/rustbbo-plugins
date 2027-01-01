@@ -17,7 +17,7 @@ The families, types and interactions taught in `plugins/agent/src/furni.md` come
 | Stacking and raised pieces | https://habboxwiki.com/Stacking |
 | Furni ranges list and categories | https://habboxwiki.com/Category:Furni |
 
-Pending: the larger furniture database from cebolla1 will replace the general family notes with exact per-item data (code, name, family, size, interactions) once it arrives.
+| Per-item description, colours, tags, size, rotations and state descriptions | Furniture index shared by cebolla1 on Discord (`furni-index.rar`), generated from furnidata and a vision model; compacted by `tools/furni_index.py` into `plugins/agent/src/furni_index.tsv` |
 
 ## History notes (`plugins/agent/src/history.md`)
 

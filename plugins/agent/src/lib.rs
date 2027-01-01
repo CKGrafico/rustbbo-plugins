@@ -1,6 +1,7 @@
 mod chat;
 mod plan;
 mod catalog;
+mod furni_db;
 mod prompt;
 mod room;
 mod wired;

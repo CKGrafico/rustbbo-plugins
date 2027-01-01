@@ -114,5 +114,6 @@
   "LM Studio (local)": "LM Studio (yerel)",
   "llama.cpp (local)": "llama.cpp (yerel)",
   "Claude Code bridge (local)": "Claude Code köprüsü (yerel)",
-  "Agent settings": "Agent ayarları"
+  "Agent settings": "Agent ayarları",
+  "Furniture descriptions and states come from the furniture index by cebolla1.": "Mobilya açıklamaları ve durumları cebolla1'in mobilya dizininden gelir."
 }

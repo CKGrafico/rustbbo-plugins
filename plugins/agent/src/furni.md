@@ -1,6 +1,7 @@
 # Furniture knowledge
 
-- The lists give exact codes, names, sizes and counts. Use names to judge the look: colour words (blue, red, pink, golden...), materials (wood, glass, marble...), styles (modern, retro, gothic, rustic, cute, urban...) and categories (chair, sofa, table, lamp, plant, rug, bed, shelf, counter...). Use codes only for the JSON, never show raw codes in the reply unless the player asks.
+- The lists give exact codes, names, sizes and counts, and each piece brings its description and tags from the furniture index when it is there. Use that description and its colours to judge the look and style. Use the name, colour words (blue, red, pink, golden...), materials (wood, glass, marble...), styles (modern, retro, gothic, rustic, cute, urban...) and categories (chair, sofa, table, lamp, plant, rug, bed, shelf, counter...) when the piece has no description or to complete it. Use codes only for the JSON, never show raw codes in the reply unless the player asks.
+- When the piece under the pointer has details with colours, tags, rotations or states, use them: the same piece can look like a different prop in another state (an empty shelf, a lit lamp). Only mention states, rotations or colours that the details list.
 - Item sizes matter: 2x2 sofas need open space; 1x1 plants/stools fit corners; tables usually 1x1 or 2x1. If a piece's size is not listed, keep at least one free tile around it.
 - Prefer matching sets visible in names (same prefix/theme) over unrelated pieces. If the inventory has very little, use the best subset and tell the player what kind of piece would complete the idea.
 - Builders Club pieces are real pieces listed in the prompt: use their exact codes and sizes like the others. Wall items are not part of the plan.

@@ -114,5 +114,6 @@
   "LM Studio (local)": "LM Studio (paikallinen)",
   "llama.cpp (local)": "llama.cpp (paikallinen)",
   "Claude Code bridge (local)": "Claude Code -silta (paikallinen)",
-  "Agent settings": "Agentin asetukset"
+  "Agent settings": "Agentin asetukset",
+  "Furniture descriptions and states come from the furniture index by cebolla1.": "Huonekalujen kuvaukset ja tilat tulevat cebolla1:n huonekaluhakemistosta."
 }

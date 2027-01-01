@@ -196,6 +196,7 @@ impl Agent {
                     Web.open(address);
                 }
             }
+            ui.text("Furniture descriptions and states come from the furniture index by cebolla1.").small();
         });
     }
 

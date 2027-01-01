@@ -532,3 +532,34 @@ fn an_anthropic_answer_is_read_and_shown() {
     assert_eq!(client.plugin().answer, "Cosy");
     assert_eq!(client.plugin().pieces.len(), 1);
 }
+
+#[test]
+fn the_furniture_index_describes_pieces_in_the_prompt() {
+    let mut client = Client::with(Agent { api_key: "test-key".to_owned(), ..Default::default() });
+    client.change_room(|room| {
+        room.width = 6;
+        room.length = 6;
+    });
+    client.room_has("CFC_100_coin_gold");
+    client.has_furni("bottle");
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "What is this piece?");
+    window.click("Send");
+    let sent = &client.plugin().sent;
+    assert!(sent.contains("Gold coin with embossed Chinese characters"));
+    assert!(sent.contains("Green glass bottle with white label"));
+    assert!(sent.contains("tags: living room, asian"));
+}
+
+#[test]
+fn the_furniture_index_has_colors_tags_and_variants() {
+    let entry = furni_db::find("CFC_100_coin_gold").expect("in index");
+    assert_eq!(entry.size, "1x1");
+    let detail = entry.detail();
+    assert!(detail.contains("colors: yellow, brown, orange"));
+    assert!(detail.contains("tags: living room, asian"));
+    assert!(detail.contains("rotations: 0, 2, 4, 6"));
+    let wall = furni_db::find("classic1_wall1").expect("in index");
+    assert!(wall.detail().contains("state 1: Front view of closed door"));
+    assert!(furni_db::find("not_a_real_code").is_none());
+}
