@@ -4,12 +4,12 @@ use plugins::prelude::*;
 
 use crate::wired;
 
-const SELF_ID: &str = "agent";
 const MOST_ROOM: usize = 160;
 const MOST_STOCK: usize = 160;
 const MOST_LENT: usize = 280;
 const LENT_SEARCHES: [&str; 27] = [
-    "", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z",
+    "", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r",
+    "s", "t", "u", "v", "w", "x", "y", "z",
 ];
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -43,7 +43,6 @@ pub struct Snapshot {
     pub stock: Vec<Stock>,
     pub lent: Vec<Stock>,
     pub wired: Vec<Stock>,
-    pub plugins: Vec<PluginInfo>,
     pub pointed: Option<(String, String, i32, i32)>,
     pub floor: Vec<Vec<Option<u8>>>,
     pub allowed: BTreeMap<String, i32>,
@@ -51,7 +50,10 @@ pub struct Snapshot {
 }
 
 fn rotation_of(direction: Direction) -> i32 {
-    Direction::ALL.iter().position(|known| *known == direction).unwrap_or(0) as i32
+    Direction::ALL
+        .iter()
+        .position(|known| *known == direction)
+        .unwrap_or(0) as i32
 }
 
 fn is_wired(code: &str) -> bool {
@@ -73,7 +75,12 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
             continue;
         };
         if pointed.is_none() && pointer.is_some_and(|at| at.x == tile.x && at.y == tile.y) {
-            pointed = Some((furni.class.code.clone(), furni.class.name.clone(), tile.x, tile.y));
+            pointed = Some((
+                furni.class.code.clone(),
+                furni.class.name.clone(),
+                tile.x,
+                tile.y,
+            ));
         }
         *allowed.entry(furni.class.code.clone()).or_default() += 1;
         if pieces.len() < MOST_ROOM {
@@ -102,13 +109,15 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
             if is_wired(&kind.class.code) {
                 if wired::label(&kind.class.code).is_some() {
                     *allowed.entry(kind.class.code.clone()).or_default() += kind.count as i32;
-                    let entry = wired.entry(kind.class.code.clone()).or_insert_with(|| Stock {
-                        code: kind.class.code.clone(),
-                        name: kind.class.name.clone(),
-                        count: 0,
-                        width: kind.class.width,
-                        length: kind.class.length,
-                    });
+                    let entry = wired
+                        .entry(kind.class.code.clone())
+                        .or_insert_with(|| Stock {
+                            code: kind.class.code.clone(),
+                            name: kind.class.name.clone(),
+                            count: 0,
+                            width: kind.class.width,
+                            length: kind.class.length,
+                        });
                     entry.count = entry.count.saturating_add(kind.count);
                 }
                 continue;
@@ -141,7 +150,9 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
                 if !Inventory.is_lent(&class.code) {
                     continue;
                 }
-                allowed.entry(class.code.clone()).or_insert_with(|| MOST_ROOM as i32);
+                allowed
+                    .entry(class.code.clone())
+                    .or_insert_with(|| MOST_ROOM as i32);
                 lent.push(Stock {
                     code: class.code.clone(),
                     name: class.name.clone(),
@@ -181,7 +192,13 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
             allowed.insert(code.to_owned(), MOST_ROOM as i32);
             wired.insert(
                 code.to_owned(),
-                Stock { code: code.to_owned(), name: label.to_owned(), count: MOST_ROOM as u32, width: 1, length: 1 },
+                Stock {
+                    code: code.to_owned(),
+                    name: label.to_owned(),
+                    count: MOST_ROOM as u32,
+                    width: 1,
+                    length: 1,
+                },
             );
         }
     }
@@ -193,7 +210,6 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
         stock,
         lent,
         wired: wired.into_values().collect(),
-        plugins: Plugins.installed().into_iter().filter(|plugin| plugin.id != SELF_ID).collect(),
         pointed,
         floor,
         allowed,

@@ -1,7 +1,7 @@
 use plugins::prelude::*;
 
-use crate::plan::{FloorProposal, SuggestionAction};
-use crate::{Agent, BotColor, BotShape, CARD_BORDER, CARD_BG, MarketCard, USER_BG};
+use crate::plan::FloorProposal;
+use crate::{Agent, BotColor, BotShape, CARD_BG, CARD_BORDER, MarketCard, USER_BG};
 
 const SIDEBAR_WIDTH: u32 = 156;
 const MAIN_WIDTH: u32 = 500;
@@ -11,7 +11,7 @@ const SIDEBAR_LIST_HEIGHT: u32 = 325;
 impl Agent {
     pub(crate) fn draw_panel(&mut self, ui: &mut Ui) {
         ui.accent(Color::of(0x0f7794));
-        if self.source.needs_key() && self.api_key.trim().is_empty() {
+        if !Ai.is_ready() {
             self.draw_top(ui);
             ui.separator();
             self.draw_onboarding(ui);
@@ -42,7 +42,11 @@ impl Agent {
                 }
                 for chat in &chats {
                     ui.id(chat.id, |ui| {
-                        let label = if chat.id == active { format!("• {}", chat.title) } else { chat.title.clone() };
+                        let label = if chat.id == active {
+                            format!("• {}", chat.title)
+                        } else {
+                            chat.title.clone()
+                        };
                         if ui.button(label).clicked() && !asking {
                             chosen = Some(chat.id);
                         }
@@ -81,7 +85,6 @@ impl Agent {
             ui.list(CHAT_HEIGHT, |ui| {
                 self.draw_chat(ui);
                 self.draw_alerts(ui);
-                self.draw_command_card(ui);
                 self.draw_shop_card(ui);
                 self.draw_floor_card(ui);
                 self.draw_market_card(ui);
@@ -114,89 +117,33 @@ impl Agent {
     }
 
     fn draw_onboarding(&mut self, ui: &mut Ui) {
-        ui.text("Hi, I'm Agent. Paste your API key or choose a local model to start designing rooms.");
-        let before = self.source;
-        if ui.choice("Provider", &mut self.source).changed() {
-            self.switch_source(before);
-        }
-        if self.source.needs_key() {
-            let changed = ui
-                .input("API key", &mut self.api_key)
-                .password()
-                .longest(200)
-                .help("Saved in a file of this plugin, not in its settings")
-                .changed();
-            if changed {
-                self.save_key();
-                if !self.api_key.trim().is_empty() && !self.models_asked {
-                    self.models_asked = true;
-                    self.load_models();
-                }
-            }
-        } else {
-            ui.text("This model runs on this computer and needs no API key.").small();
+        ui.text("Choose an AI in AI for plugins to start designing rooms.");
+        if ui.button("Choose AI").clicked() {
+            Ai.choose();
         }
     }
 
     pub(crate) fn draw_settings_window(&mut self, ui: &mut Ui) {
-        let before = self.source;
-        if ui.choice("Provider", &mut self.source).changed() {
-            self.switch_source(before);
-        }
-        if self.source.needs_key() {
-            let changed = ui
-                .input("API key", &mut self.api_key)
-                .password()
-                .longest(200)
-                .help("Saved in a file of this plugin, not in its settings")
-                .changed();
-            if changed {
-                self.save_key();
-                if !self.api_key.trim().is_empty() && !self.models_asked {
-                    self.models_asked = true;
-                    self.load_models();
-                }
-            }
-        } else {
-            ui.text(format!("Endpoint: {}", self.source.base())).small();
-        }
-        let options = self.model_options();
-        let mut refresh = false;
-        ui.row(|ui| {
-            ui.pick_text("Model", &mut self.model, &options);
-            if ui.button("Refresh models").busy(self.loading_models).clicked() {
-                refresh = true;
-            }
-        });
-        if options.is_empty() {
-            ui.input("Model name", &mut self.model).longest(120).placeholder("Write the model name");
-        }
-        if refresh {
-            self.load_models();
-        }
-        if !self.models_error.is_empty() {
-            ui.alert(Tone::Warning, self.models_error.clone());
-        }
         self.draw_shape_picker(ui);
         self.draw_color_picker(ui);
         ui.toggle("Include my inventory", &mut self.send_inventory);
         ui.toggle("Include Builders Club", &mut self.use_club);
         ui.fold("Sources", |ui| {
-            ui.text("Furniture and wired knowledge is based on these fan sites:").small();
-            for (name, address) in [
-                ("WiredSnippets", "https://wiredsnippets.com/"),
-                ("Habbox Wiki", "https://habboxwiki.com/"),
-                ("HabbOne Furnidex", "https://www.habbone.fr/furnidex"),
-                ("HabbOne WIRED Wiki", "https://www.habbone.fr/wiki/wired"),
-                ("HabboBites Wired Guides", "https://www.habbobites.com/articles/wired-guides"),
-                ("EASYWIRED", "https://www.easywired.de/"),
-                ("Habborator Furniture Charts", "https://habborator.org/furniture/"),
+            ui.text("Furniture and wired knowledge is based on these fan sites:")
+                .small();
+            for name in [
+                "WiredSnippets",
+                "Habbox Wiki",
+                "HabbOne Furnidex",
+                "HabbOne WIRED Wiki",
+                "HabboBites Wired Guides",
+                "EASYWIRED",
+                "Habborator Furniture Charts",
             ] {
-                if ui.link(name).clicked() {
-                    Web.open(address);
-                }
+                ui.text(name).small();
             }
-            ui.text("Furniture descriptions and states come from the furniture index by cebolla1.").small();
+            ui.text("Furniture descriptions and states come from the furniture index by cebolla1.")
+                .small();
         });
     }
 
@@ -206,14 +153,23 @@ impl Agent {
         let current = self.shape;
         let base = self.color.palette().1;
         ui.row(|ui| {
-            for shape in [BotShape::Circle, BotShape::Squircle, BotShape::Pebble, BotShape::Hexagon] {
+            for shape in [
+                BotShape::Circle,
+                BotShape::Squircle,
+                BotShape::Pebble,
+                BotShape::Hexagon,
+            ] {
                 let label = match shape {
                     BotShape::Circle => "Circle",
                     BotShape::Squircle => "Squircle",
                     BotShape::Pebble => "Pebble",
                     BotShape::Hexagon => "Hexagon",
                 };
-                let background = if current == shape { Color::of(0xd7edf3) } else { CARD_BG };
+                let background = if current == shape {
+                    Color::of(0xd7edf3)
+                } else {
+                    CARD_BG
+                };
                 let touch = ui
                     .canvas(44, 44, |draw| {
                         draw.rect((0, 0), (44, 44)).color(background).id(1);
@@ -256,7 +212,11 @@ impl Agent {
                     BotColor::Honey => "Honey",
                     BotColor::Lime => "Lime",
                 };
-                let background = if current == color { Color::of(0xd7edf3) } else { CARD_BG };
+                let background = if current == color {
+                    Color::of(0xd7edf3)
+                } else {
+                    CARD_BG
+                };
                 let (lit, base, _, _) = color.palette();
                 let touch = ui
                     .canvas(36, 36, |draw| {
@@ -281,24 +241,48 @@ impl Agent {
             ui.alert(Tone::Danger, self.error.clone());
         }
         if self.dropped > 0 {
-            ui.alert(Tone::Warning, format!("{} pieces cannot be placed and were left out", self.dropped));
+            ui.alert(
+                Tone::Warning,
+                format!("{} pieces cannot be placed and were left out", self.dropped),
+            );
         }
         if !self.missing.is_empty() {
-            let list: Vec<String> = self.missing.iter().take(6).map(|(code, count)| format!("{count} x {code}")).collect();
-            ui.alert(Tone::Warning, format!("Not enough in the room, inventory or Builders Club: {}", list.join(", ")));
+            let list: Vec<String> = self
+                .missing
+                .iter()
+                .take(6)
+                .map(|(code, count)| format!("{count} x {code}"))
+                .collect();
+            ui.alert(
+                Tone::Warning,
+                format!(
+                    "Not enough in the room, inventory or Builders Club: {}",
+                    list.join(", ")
+                ),
+            );
         }
         if self.door_blocked {
-            ui.alert(Tone::Warning, "A piece is on the door tile; leave it free to walk in.");
+            ui.alert(
+                Tone::Warning,
+                "A piece is on the door tile; leave it free to walk in.",
+            );
         }
         if self.wired_dropped > 0 {
-            ui.alert(Tone::Warning, format!("{} wired settings were left out", self.wired_dropped));
+            ui.alert(
+                Tone::Warning,
+                format!("{} wired settings were left out", self.wired_dropped),
+            );
         }
     }
 
     fn draw_chat(&mut self, ui: &mut Ui) {
         let turns = self.turns.clone();
         let asking = self.asking;
-        let pending = if asking { self.asked.clone() } else { String::new() };
+        let pending = if asking {
+            self.asked.clone()
+        } else {
+            String::new()
+        };
         let mut chosen: Option<&'static str> = None;
         if turns.is_empty() {
             ui.boxed(|ui| {
@@ -376,43 +360,6 @@ impl Agent {
         }
     }
 
-    fn draw_command_card(&mut self, ui: &mut Ui) {
-        let Some(suggestion) = self.suggestion.clone() else {
-            return;
-        };
-        let done = self.command_done;
-        let mut run = false;
-        ui.boxed(|ui| {
-            ui.text("Suggested plugin").small();
-            ui.text(suggestion.label()).bold();
-            let label = if done {
-                "Done"
-            } else if matches!(suggestion.action, SuggestionAction::Open { .. }) {
-                "Open window"
-            } else {
-                "Run"
-            };
-            if ui.button(label).clicked() {
-                run = true;
-            }
-        })
-        .color(USER_BG)
-        .border(CARD_BORDER)
-        .round(10)
-        .padding(8);
-        if run && !done {
-            let done = match &suggestion.action {
-                SuggestionAction::Run { command, words, .. } => Plugins.invoke(&suggestion.plugin, command, words),
-                SuggestionAction::Open { window } => Plugins.open(&suggestion.plugin, window),
-            };
-            if done {
-                self.command_done = true;
-            } else {
-                self.error = "The plugin could not run it".to_owned();
-            }
-        }
-    }
-
     fn draw_shop_card(&mut self, ui: &mut Ui) {
         let Some(code) = self.shop.clone() else {
             return;
@@ -451,8 +398,14 @@ impl Agent {
             if rows.is_empty() {
                 ui.text("Asking the marketplace…").small();
             } else {
-                ui.text(format!("Estimated total: {} credits", total)).bold();
-                ui.text(format!("Priced {} of {} kinds", rows.len(), report.items.len())).small();
+                ui.text(format!("Estimated total: {} credits", total))
+                    .bold();
+                ui.text(format!(
+                    "Priced {} of {} kinds",
+                    rows.len(),
+                    report.items.len()
+                ))
+                .small();
                 let table_rows = rows.clone();
                 ui.table(&table_rows, |table| {
                     table.column("Furni", |row| row.0.clone());
@@ -495,7 +448,12 @@ impl Agent {
                 if !can_save {
                     ui.text("The floor editor cannot save yet").small();
                 }
-                if ui.button("Save floor to the room").main().busy(!can_save).clicked() {
+                if ui
+                    .button("Save floor to the room")
+                    .main()
+                    .busy(!can_save)
+                    .clicked()
+                {
                     save = true;
                 }
             }
@@ -511,12 +469,19 @@ impl Agent {
             Page::FloorEditor.open();
         } else if preview {
             if let Some(base) = FloorEditor.plan() {
-                let door = floor.door.or_else(|| base.door.map(|tile| (tile.x, tile.y))).map(|(x, y)| Tile { x, y });
+                let door = floor
+                    .door
+                    .or_else(|| base.door.map(|tile| (tile.x, tile.y)))
+                    .map(|(x, y)| Tile { x, y });
                 let door_direction = floor
                     .door_direction
                     .and_then(|direction| Direction::ALL.get(direction as usize).copied())
                     .unwrap_or(base.door_direction);
-                let plan = FloorPlan { rows: floor.rows.clone(), door, door_direction };
+                let plan = FloorPlan {
+                    rows: floor.rows.clone(),
+                    door,
+                    door_direction,
+                };
                 FloorEditor.set_plan(&plan);
                 self.floor_previewed = true;
             } else {
@@ -672,7 +637,11 @@ fn floor_preview(ui: &mut Ui, floor: &FloorProposal) {
                     Some(height) => FloorPlan::color(*height),
                     None => Color::of(0x24343c),
                 };
-                draw.rect(((x as u32 * tile) as i32, (y as u32 * tile) as i32), (tile.saturating_sub(1), tile.saturating_sub(1))).color(color);
+                draw.rect(
+                    ((x as u32 * tile) as i32, (y as u32 * tile) as i32),
+                    (tile.saturating_sub(1), tile.saturating_sub(1)),
+                )
+                .color(color);
             }
         }
     });
@@ -688,13 +657,15 @@ fn market_chart(ui: &mut Ui, market: &MarketCard) {
     let slot = width / days.len() as u32;
     ui.canvas(width, 68, move |draw| {
         let baseline = 64u32;
-        draw.rect((0, baseline as i32), (width, 1)).color(CARD_BORDER);
+        draw.rect((0, baseline as i32), (width, 1))
+            .color(CARD_BORDER);
         for (at, day) in days.iter().enumerate() {
             let price = day.1.max(0) as u32;
             let bar = (price * 56 / widest as u32).clamp(1, 56);
             let left = at as u32 * slot + 2;
             let wide = slot.saturating_sub(4).max(1);
-            draw.rect((left as i32, (baseline - bar) as i32), (wide, bar)).color(Color::of(0x2fa8c9));
+            draw.rect((left as i32, (baseline - bar) as i32), (wide, bar))
+                .color(Color::of(0x2fa8c9));
         }
     });
 }
