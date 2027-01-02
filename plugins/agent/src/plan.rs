@@ -57,10 +57,15 @@ pub struct Parsed {
     pub wired_dropped: usize,
 }
 
-fn json_part(text: &str) -> Option<&str> {
+fn json_part(text: &str) -> Option<String> {
     let start = text.find('{')?;
-    let end = text.rfind('}')?;
-    (end > start).then_some(&text[start..=end])
+    let rest = &text[start..];
+    let mut stream = serde_json::Deserializer::from_str(rest).into_iter::<Answer>();
+    if stream.next().is_some_and(|value| value.is_ok()) {
+        return Some(rest[..stream.byte_offset()].to_owned());
+    }
+    let end = rest.rfind('}')?;
+    Some(rest[..=end].to_owned())
 }
 
 fn parse_floor(input: Option<FloorInput>) -> Option<FloorProposal> {
@@ -139,7 +144,7 @@ fn parse_save(input: Option<String>) -> Option<String> {
 }
 
 pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32>) -> Parsed {
-    let Some(answer) = json_part(text).and_then(|part| serde_json::from_str::<Answer>(part).ok())
+    let Some(answer) = json_part(text).and_then(|part| serde_json::from_str::<Answer>(&part).ok())
     else {
         return Parsed {
             reply: text.trim().to_owned(),
@@ -331,6 +336,21 @@ mod tests {
         assert_eq!(parsed.reply, "That is a blue sofa");
         assert!(parsed.pieces.is_none());
         assert_eq!(parsed.dropped, 0);
+    }
+
+    #[test]
+    fn it_reads_the_first_object_when_more_text_follows() {
+        let trailing = r#"{"reply":"Hi","furni":[]}
+
+Some note with a } brace and {"reply":"second"}"#;
+        let parsed = parse(trailing, 6, 6, &allowed());
+        assert_eq!(parsed.reply, "Hi");
+        let fenced = "Here:
+```json
+{\"reply\":\"Fenced\",\"furni\":[]}
+```
+trailing }";
+        assert_eq!(parse(fenced, 6, 6, &allowed()).reply, "Fenced");
     }
 
     #[test]

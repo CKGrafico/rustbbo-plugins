@@ -4,7 +4,6 @@ use crate::plan::FloorProposal;
 use crate::{Agent, BotColor, BotShape, CARD_BG, CARD_BORDER, USER_BG};
 
 const SIDEBAR_WIDTH: u32 = 156;
-const MAIN_WIDTH: u32 = 500;
 const CHAT_HEIGHT: u32 = 300;
 const SIDEBAR_LIST_HEIGHT: u32 = 325;
 
@@ -91,7 +90,6 @@ impl Agent {
             .from_bottom();
             self.draw_composer(ui);
         })
-        .width(MAIN_WIDTH)
         .padding(0);
     }
 
