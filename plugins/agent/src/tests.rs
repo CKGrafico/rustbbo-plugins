@@ -1,3 +1,4 @@
+use plugins::api::PluginOffer;
 use plugins::testing::Client;
 use serde_json::json;
 
@@ -13,10 +14,6 @@ fn response(reply: &str, furni: &[(&str, i32, i32, i32)]) -> String {
 
 fn reply_only(reply: &str) -> String {
     json!({"reply": reply}).to_string()
-}
-
-fn lookup(item: &str) -> String {
-    json!({"lookup": item}).to_string()
 }
 
 fn room_with_furniture() -> Client<Agent> {
@@ -190,29 +187,6 @@ fn a_question_keeps_the_plan_and_only_answers() {
     assert!(client.plugin().ghosts);
 }
 
-#[test]
-fn a_market_question_asks_the_hotel_before_answering() {
-    let mut client = room_with_furniture();
-    let mut window = client.open(Agent::PANEL);
-    window.write("Describe the room you want", "How much is that sofa worth?");
-    window.click("Send");
-    client.ai_says(&lookup("sofa_blue"));
-    assert!(client.plugin().asking);
-    assert_eq!(client.plugin().waiting.as_deref(), Some("sofa_blue"));
-    client.happens(MarketPrices {
-        name: "Blue sofa".to_owned(),
-        class: "sofa_blue".to_owned(),
-        average: 120,
-        lowest: 99,
-        offers: 3,
-        days: Vec::new(),
-    });
-    client.ai_says(&reply_only("Around 120 credits, 3 for sale"));
-    assert!(!client.plugin().asking);
-    assert_eq!(client.plugin().answer, "Around 120 credits, 3 for sale");
-    assert_eq!(client.plugin().turns.len(), 1);
-}
-
 fn content_response(content: serde_json::Value) -> String {
     content.to_string()
 }
@@ -308,57 +282,45 @@ fn a_preset_requested_as_a_file_is_saved_in_the_plugin_folder() {
 }
 
 #[test]
-fn a_shop_lookup_shows_a_button_and_opens_the_shop() {
+fn agent_searches_the_plugin_shop_for_plugins_it_does_not_have() {
     let mut client = room_with_furniture();
+    client.shop_has(PluginOffer {
+        id: "furni-price".to_owned(),
+        name: "Precio de furnis".to_owned(),
+        description: "Shows what a furni costs in the marketplace and the shop".to_owned(),
+        authors: vec!["-Habbito".to_owned()],
+        version: "1.6.1".to_owned(),
+        category: Some("trading".to_owned()),
+        installed: false,
+    });
     let mut window = client.open(Agent::PANEL);
-    window.write("Describe the room you want", "Where can I buy a throne?");
+    window.write("Describe the room you want", "How much does a rare lamp cost?");
     window.click("Send");
-    client.ai_says(&content_response(
-        json!({"reply": "It is sold in the shop.", "shop": "throne"}),
-    ));
-    assert_eq!(client.plugin().shop.as_deref(), Some("throne"));
-    client.when(|| Shop.open_furni("throne"), true);
-    let mut window = client.open(Agent::PANEL);
-    assert!(window.shows("Shop · throne"));
-    assert!(window.shows("Open in shop"));
-    window.click("Open in shop");
+    let told = client
+        .ai_uses("search_plugins", r#"{"words":"furni"}"#)
+        .expect("it searches the shop");
+    assert!(told.contains("Precio de furnis (furni-price)"), "{told}");
+    assert!(told.contains("not installed"), "{told}");
+    assert!(told.contains("Shows what a furni costs"), "{told}");
+    client.ai_says(&reply_only("I found Precio de furnis; install it from Plugins > Discover."));
+    assert_eq!(client.plugin().turns.len(), 1);
+    assert_eq!(
+        client.plugin().answer,
+        "I found Precio de furnis; install it from Plugins > Discover."
+    );
 }
 
 #[test]
-fn a_room_value_request_prices_the_room_furniture() {
+fn agent_says_when_the_plugin_shop_is_still_loading() {
     let mut client = room_with_furniture();
+    client.shop_not_ready();
     let mut window = client.open(Agent::PANEL);
-    window.write("Describe the room you want", "How much is my room worth?");
+    window.write("Describe the room you want", "Find a plugin for prices");
     window.click("Send");
-    client.ai_says(&content_response(
-        json!({"reply": "Checking the marketplace prices.", "room_value": true}),
-    ));
-    {
-        let report = client
-            .plugin()
-            .value_report
-            .as_ref()
-            .expect("a value report");
-        assert!(report.items.iter().any(|item| item.code == "sofa_blue"));
-    }
-    client.happens(MarketPrices {
-        name: "Blue sofa".to_owned(),
-        class: "sofa_blue".to_owned(),
-        average: 120,
-        lowest: 99,
-        offers: 3,
-        days: Vec::new(),
-    });
-    assert!(
-        client
-            .plugin()
-            .value_report
-            .as_ref()
-            .is_some_and(|report| report.done)
-    );
-    let mut window = client.open(Agent::PANEL);
-    assert!(window.shows("Room value"));
-    assert!(window.shows("Estimated total: 120 credits"));
+    let told = client
+        .ai_uses("search_plugins", r#"{"words":"prices"}"#)
+        .expect("it checks the shop");
+    assert!(told.contains("still loading"), "{told}");
 }
 
 #[test]

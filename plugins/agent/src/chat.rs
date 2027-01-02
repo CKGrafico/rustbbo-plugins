@@ -1,7 +1,7 @@
 use plugins::prelude::*;
 
 use crate::plan::FloorProposal;
-use crate::{Agent, BotColor, BotShape, CARD_BG, CARD_BORDER, MarketCard, USER_BG};
+use crate::{Agent, BotColor, BotShape, CARD_BG, CARD_BORDER, USER_BG};
 
 const SIDEBAR_WIDTH: u32 = 156;
 const MAIN_WIDTH: u32 = 500;
@@ -85,10 +85,7 @@ impl Agent {
             ui.list(CHAT_HEIGHT, |ui| {
                 self.draw_chat(ui);
                 self.draw_alerts(ui);
-                self.draw_shop_card(ui);
                 self.draw_floor_card(ui);
-                self.draw_market_card(ui);
-                self.draw_value_card(ui);
                 self.draw_plan_card(ui);
             })
             .from_bottom();
@@ -360,68 +357,6 @@ impl Agent {
         }
     }
 
-    fn draw_shop_card(&mut self, ui: &mut Ui) {
-        let Some(code) = self.shop.clone() else {
-            return;
-        };
-        let mut open = false;
-        ui.boxed(|ui| {
-            ui.text(format!("Shop · {}", code)).bold();
-            if ui.button("Open in shop").clicked() {
-                open = true;
-            }
-        })
-        .color(CARD_BG)
-        .border(CARD_BORDER)
-        .round(10)
-        .padding(8);
-        if open {
-            Shop.open_furni(code);
-        }
-    }
-
-    fn draw_value_card(&mut self, ui: &mut Ui) {
-        let Some(report) = self.value_report.clone() else {
-            return;
-        };
-        let mut rows: Vec<(String, i32, i32, i32)> = Vec::new();
-        let mut total = 0i32;
-        for item in &report.items {
-            if let Some(&(average, _lowest, _offers)) = report.prices.get(&item.code) {
-                let line = average * item.count;
-                total += line;
-                rows.push((item.name.clone(), item.count, average, line));
-            }
-        }
-        ui.boxed(|ui| {
-            ui.text("Room value").bold();
-            if rows.is_empty() {
-                ui.text("Asking the marketplace…").small();
-            } else {
-                ui.text(format!("Estimated total: {} credits", total))
-                    .bold();
-                ui.text(format!(
-                    "Priced {} of {} kinds",
-                    rows.len(),
-                    report.items.len()
-                ))
-                .small();
-                let table_rows = rows.clone();
-                ui.table(&table_rows, |table| {
-                    table.column("Furni", |row| row.0.clone());
-                    table.column("Count", |row| row.1);
-                    table.column("Average", |row| row.2);
-                    table.column("Total", |row| row.3);
-                })
-                .height(110);
-            }
-        })
-        .color(CARD_BG)
-        .border(CARD_BORDER)
-        .round(10)
-        .padding(8);
-    }
-
     fn draw_floor_card(&mut self, ui: &mut Ui) {
         let Some(floor) = self.floor.clone() else {
             return;
@@ -497,35 +432,6 @@ impl Agent {
             self.floor = None;
             self.floor_previewed = false;
         }
-    }
-
-    fn draw_market_card(&mut self, ui: &mut Ui) {
-        let Some(market) = self.market.clone() else {
-            return;
-        };
-        ui.boxed(|ui| {
-            ui.text(format!("Marketplace · {}", market.name)).bold();
-            ui.grid(3, |ui| {
-                metric(ui, "Average", market.average);
-                metric(ui, "Lowest", market.lowest);
-                metric(ui, "Offers", market.offers);
-            });
-            if !market.days.is_empty() {
-                ui.text("Recent sales").small();
-                market_chart(ui, &market);
-                let days = market.days.clone();
-                ui.table(&days, |table| {
-                    table.column("Days ago", |day| day.0);
-                    table.column("Average price", |day| day.1);
-                    table.column("Sold", |day| day.2);
-                })
-                .height(80);
-            }
-        })
-        .color(CARD_BG)
-        .border(CARD_BORDER)
-        .round(10)
-        .padding(8);
     }
 
     fn draw_plan_card(&mut self, ui: &mut Ui) {
@@ -643,29 +549,6 @@ fn floor_preview(ui: &mut Ui, floor: &FloorProposal) {
                 )
                 .color(color);
             }
-        }
-    });
-}
-
-fn market_chart(ui: &mut Ui, market: &MarketCard) {
-    let days = market.days.clone();
-    if days.is_empty() {
-        return;
-    }
-    let widest = days.iter().map(|day| day.1).max().unwrap_or(1).max(1);
-    let width = 380u32;
-    let slot = width / days.len() as u32;
-    ui.canvas(width, 68, move |draw| {
-        let baseline = 64u32;
-        draw.rect((0, baseline as i32), (width, 1))
-            .color(CARD_BORDER);
-        for (at, day) in days.iter().enumerate() {
-            let price = day.1.max(0) as u32;
-            let bar = (price * 56 / widest as u32).clamp(1, 56);
-            let left = at as u32 * slot + 2;
-            let wide = slot.saturating_sub(4).max(1);
-            draw.rect((left as i32, (baseline - bar) as i32), (wide, bar))
-                .color(Color::of(0x2fa8c9));
         }
     });
 }

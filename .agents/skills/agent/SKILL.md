@@ -1,6 +1,6 @@
 ---
 name: agent
-description: Works on the Agent plugin for Rustbbo (an AI room designer chat with blueprint preview, G-Presets export and marketplace questions). Use when changing its UI, bot animations, shapes/colours, chat flow, snapshot, preset JSON, translations, tests, packaging or publication.
+description: Works on the Agent plugin for Rustbbo (an AI room designer chat with blueprint preview, G-Presets export, shared plugin tools and plugin shop search). Use when changing its UI, bot animations, shapes/colours, chat flow, snapshot, preset JSON, translations, tests, packaging or publication.
 ---
 
 # Agent
@@ -10,16 +10,15 @@ Agent is the Rustbbo plugin at `plugins/agent/`. It is written in Rust (WASM) wi
 ## Layout
 
 - `Cargo.toml` — metadata, permissions, 9-language texts, news.
-- `src/lib.rs` — plugin struct, events, commands (`:agent`, `:agent-ask <words>`, toolbar icon), window, native AI talks (`Ai.ask`), marketplace lookup, animations.
+- `src/lib.rs` — plugin struct, events, commands (`:agent`, `:agent-ask <words>`, toolbar icon), window, native AI talks (`Ai.ask`), shared tools and `search_plugins`, animations.
 - `src/room.rs` — snapshot: room pieces, inventory, Builders Club lent furniture, allowed counts.
 - `src/prompt.rs` — instructions, message history type and user content.
 - `src/guide.md` — output contract and general rules sent to the model.
 - `src/design.md` — room design playbook: process, archetypes, composition and follow-up rules.
 - `src/furni.md` — furniture knowledge rules (no invented history/rarity, colours/materials).
 - `src/furni_db.rs` and `src/furni_index.tsv` — embedded furniture index (description, colours, tags, size, rotations, states) from cebolla1's `furni-index.rar`; `tools/furni_index.py` compacts a new `furni_index.jsonl` into the table.
-- `src/market.md` — marketplace and shop rules (lookup, reading prices, room value, where to buy).
 - `src/wired.md` — wired catalogue, supported classes, recipes and design checklist.
-- `src/plugins.md` — how to use shared tools from other plugins.
+- `src/plugins.md` — how to use shared tools from other plugins, delegate prices to the price plugin and search the plugin shop with `search_plugins`.
 - `docs/agent-evals.md` (repo) — quality scenarios to check in demo before/after changing the skills.
 - `docs/agent-master-plan.md` (repo) — current status and roadmap.
 - `src/plan.rs` — parser and validator of the model JSON, G-Presets output.
@@ -34,7 +33,7 @@ Agent is the Rustbbo plugin at `plugins/agent/`. It is written in Rust (WASM) wi
 - Never invent behaviour or data: no invented prices, history, rarity, wired configs or plugin actions. Quality comes from the skill files: improve those (and check with docs/agent-evals.md) instead of hardcoding cases.
 - The user-facing term for the preview is **blueprints**, never "ghosts".
 - Default bot: Circle, Mint. Shapes: Circle, Squircle, Pebble, Hexagon. Colours: Mint, Sky, Cobalt, Lilac, Bubblegum, Cherry, Honey, Lime (botijo palette with gradients).
-- Permissions stay minimal: `ai`, `inventory`, `clipboard`, `shop`, `floor`. Never speak/walk/furni/automation/web.
+- Permissions stay minimal: `ai`, `inventory`, `clipboard`, `floor`. Never speak/walk/furni/automation/web/shop.
 - All user-visible strings must exist in the 8 `texts/*.json` files. Run `cargo plugin check` to confirm no missing or unused keys.
 - No comments in code; small focused modules; strong types.
 

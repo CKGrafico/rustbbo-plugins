@@ -113,32 +113,6 @@ impl BotColor {
     }
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
-struct MarketCard {
-    name: String,
-    class: String,
-    average: i32,
-    lowest: i32,
-    offers: i32,
-    days: Vec<(i32, i32, i32)>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-struct ValueItem {
-    code: String,
-    name: String,
-    count: i32,
-}
-
-#[derive(Debug, Clone, Default, PartialEq)]
-struct ValueReport {
-    items: Vec<ValueItem>,
-    prices: BTreeMap<String, (i32, i32, i32)>,
-    done: bool,
-    tick: u32,
-    next: usize,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Turn {
     ask: String,
@@ -181,14 +155,6 @@ struct Agent {
     #[skip]
     saved: String,
     #[skip]
-    shop: Option<String>,
-    #[skip]
-    value_report: Option<ValueReport>,
-    #[skip]
-    value_tick: u32,
-    #[skip]
-    market: Option<MarketCard>,
-    #[skip]
     dropped: usize,
     #[skip]
     missing: Vec<(String, i32)>,
@@ -222,14 +188,6 @@ struct Agent {
     length: i32,
     #[skip]
     allowed: BTreeMap<String, i32>,
-    #[skip]
-    looked: bool,
-    #[skip]
-    waiting: Option<String>,
-    #[skip]
-    waiting_raw: String,
-    #[skip]
-    market_tick: u32,
     #[skip]
     joy_until: Option<Duration>,
 }
@@ -269,9 +227,6 @@ impl Agent {
         self.floor = None;
         self.floor_previewed = false;
         self.saved.clear();
-        self.shop = None;
-        self.value_report = None;
-        self.market = None;
         self.dropped = 0;
         self.missing.clear();
         self.door_blocked = false;
@@ -289,10 +244,6 @@ impl Agent {
         self.width = 0;
         self.length = 0;
         self.allowed.clear();
-        self.looked = false;
-        self.waiting = None;
-        self.waiting_raw.clear();
-        self.market_tick = self.market_tick.wrapping_add(1);
         self.joy_until = None;
         self.prompt.clear();
     }
@@ -334,14 +285,7 @@ impl Agent {
         }
         self.error.clear();
         self.copied = false;
-        self.looked = false;
-        self.waiting = None;
-        self.waiting_raw.clear();
-        self.market_tick = self.market_tick.wrapping_add(1);
-        self.market = None;
         self.saved.clear();
-        self.shop = None;
-        self.value_report = None;
         self.missing.clear();
         self.door_blocked = false;
         self.width = snapshot.width;
@@ -438,35 +382,11 @@ impl Agent {
         Storage.save(CHATS_FILE, &self.chats);
     }
 
-    fn send_market_answer(&mut self, data: String) {
-        self.send_talk(data);
-    }
-
     fn finish_text(&mut self, content: String) {
         self.asking = false;
         self.copied = false;
         if self.width <= 0 || self.length <= 0 {
             self.error = "You are not in a room".to_owned();
-            return;
-        }
-        if !self.looked
-            && let Some(item) = plan::lookup_of(&content)
-        {
-            self.looked = true;
-            self.asking = true;
-            self.waiting = Some(item.clone());
-            self.waiting_raw = content;
-            self.market_tick = self.market_tick.wrapping_add(1);
-            let tick = self.market_tick;
-            Market.ask_prices(item);
-            Clock.after(Duration::from_secs(20), move |plugin: &mut Self| {
-                if plugin.waiting.is_some() && plugin.market_tick == tick {
-                    plugin.waiting = None;
-                    plugin.waiting_raw.clear();
-                    plugin.asking = false;
-                    plugin.error = "The marketplace did not answer".to_owned();
-                }
-            });
             return;
         }
         let allowed = std::mem::take(&mut self.allowed);
@@ -478,14 +398,10 @@ impl Agent {
                 .is_none_or(|pieces| pieces.is_empty())
             && parsed.wired.as_ref().is_none_or(|wired| wired.is_empty())
             && parsed.floor.is_none()
-            && parsed.shop.is_none()
-            && !parsed.room_value
         {
             self.error = "The answer was empty".to_owned();
             self.asked.clear();
             self.sent.clear();
-            self.waiting = None;
-            self.waiting_raw.clear();
             return;
         }
         let missing = parsed.missing.clone();
@@ -494,7 +410,6 @@ impl Agent {
                 .is_some_and(|(x, y)| pieces.iter().any(|piece| piece.x == x && piece.y == y))
         });
         self.answer = parsed.reply.clone();
-        self.shop = parsed.shop.clone();
         if let Some(floor) = parsed.floor {
             self.floor = Some(floor);
             self.floor_previewed = false;
@@ -515,15 +430,6 @@ impl Agent {
                 self.hide();
             }
         }
-        if parsed.room_value && !self.looked {
-            self.looked = true;
-            self.waiting_raw = content.clone();
-            if self.start_room_value() {
-                self.asking = true;
-                return;
-            }
-            self.waiting_raw.clear();
-        }
         if let Some(name) = parsed.save.clone()
             && !self.pieces.is_empty()
         {
@@ -534,8 +440,6 @@ impl Agent {
                 self.error = "There is no room to save the file".to_owned();
             }
         }
-        self.waiting = None;
-        self.waiting_raw.clear();
         let ask = std::mem::take(&mut self.asked);
         self.turns.push(Turn {
             ask,
@@ -557,104 +461,6 @@ impl Agent {
         }
         self.store_chat();
         self.joy_until = Some(Clock.open_for() + Duration::from_millis(1800));
-    }
-
-    fn start_room_value(&mut self) -> bool {
-        let mut counts: BTreeMap<String, (String, i32)> = BTreeMap::new();
-        for furni in Furniture.all() {
-            if furni.class.on_wall || furni.class.code.starts_with("wf_") {
-                continue;
-            }
-            let entry = counts
-                .entry(furni.class.code.clone())
-                .or_insert_with(|| (furni.class.name.clone(), 0));
-            entry.1 += 1;
-        }
-        let mut items: Vec<ValueItem> = counts
-            .into_iter()
-            .map(|(code, (name, count))| ValueItem { code, name, count })
-            .collect();
-        items.sort_by(|left, right| {
-            right
-                .count
-                .cmp(&left.count)
-                .then_with(|| left.name.cmp(&right.name))
-        });
-        items.truncate(10);
-        if items.is_empty() {
-            return false;
-        }
-        self.value_tick = self.value_tick.wrapping_add(1);
-        let tick = self.value_tick;
-        let first = items[0].code.clone();
-        self.value_report = Some(ValueReport {
-            items,
-            prices: BTreeMap::new(),
-            done: false,
-            tick,
-            next: 0,
-        });
-        Market.ask_prices(&first);
-        Clock.after(Duration::from_secs(20), move |plugin: &mut Self| {
-            plugin.finish_value_report(tick);
-        });
-        true
-    }
-
-    fn take_room_price(&mut self, prices: &MarketPrices) -> Option<u32> {
-        let report = self.value_report.as_mut().filter(|report| !report.done)?;
-        let position = report
-            .items
-            .iter()
-            .position(|item| item.code == prices.class)
-            .unwrap_or_else(|| report.next.min(report.items.len().saturating_sub(1)));
-        let code = report.items.get(position)?.code.clone();
-        report
-            .prices
-            .insert(code, (prices.average, prices.lowest, prices.offers));
-        report.next = report
-            .items
-            .iter()
-            .position(|item| !report.prices.contains_key(&item.code))
-            .unwrap_or(report.items.len());
-        Some(report.tick)
-    }
-
-    fn next_room_code(&self) -> Option<String> {
-        let report = self.value_report.as_ref()?;
-        (!report.done)
-            .then(|| report.items.get(report.next).map(|item| item.code.clone()))
-            .flatten()
-    }
-
-    fn finish_value_report(&mut self, tick: u32) {
-        let Some(report) = self
-            .value_report
-            .as_mut()
-            .filter(|report| report.tick == tick && !report.done)
-        else {
-            return;
-        };
-        report.done = true;
-        let raw = std::mem::take(&mut self.waiting_raw);
-        if raw.is_empty() {
-            self.asking = false;
-            return;
-        }
-        let mut data = String::from("Marketplace data for the furniture in the room:\n");
-        for item in &report.items {
-            match report.prices.get(&item.code) {
-                Some((average, lowest, offers)) => data.push_str(&format!(
-                    "- {} x{} ({}): average {} credits, lowest offer now {} credits, {} offers for sale now.\n",
-                    item.name, item.count, item.code, average, lowest, offers
-                )),
-                None => data.push_str(&format!("- {} x{} ({}): no market data.\n", item.name, item.count, item.code)),
-            }
-        }
-        data.push_str(
-            "\nUsing this market data, answer the player's last message. If the player asked which furniture is the most expensive, compare the averages. Answer ONLY with the JSON object described before. Include \"furni\" only if the layout changes.",
-        );
-        self.send_market_answer(data);
     }
 
     fn copy(&mut self) {
@@ -908,61 +714,42 @@ impl Events for Agent {
             self.joy_until = None;
             self.asked.clear();
             self.sent.clear();
-            self.waiting = None;
-            self.waiting_raw.clear();
             return;
         }
         self.finish_text(reply.text.trim().to_owned());
     }
-
-    fn market_prices(&mut self, prices: &MarketPrices) {
-        if let Some(tick) = self.take_room_price(prices) {
-            if let Some(code) = self.next_room_code() {
-                Market.ask_prices(&code);
-            } else {
-                self.finish_value_report(tick);
-            }
-            return;
-        }
-        let Some(item) = self.waiting.take() else {
-            return;
-        };
-        self.market_tick = self.market_tick.wrapping_add(1);
-        self.market = Some(MarketCard {
-            name: prices.name.clone(),
-            class: prices.class.clone(),
-            average: prices.average,
-            lowest: prices.lowest,
-            offers: prices.offers,
-            days: prices
-                .days
-                .iter()
-                .take(7)
-                .map(|day| (day.ago, day.average, day.sold))
-                .collect(),
-        });
-        let mut data = format!(
-            "Marketplace data from the hotel for {} ({}): average price {} credits, lowest offer now {} credits, {} offers for sale now.",
-            prices.name, prices.class, prices.average, prices.lowest, prices.offers
-        );
-        if !prices.days.is_empty() {
-            data.push_str("\nRecent days (days ago: average credits, sold):\n");
-            for day in prices.days.iter().take(7) {
-                data.push_str(&format!(
-                    "- {} days ago: {} credits, {} sold\n",
-                    day.ago, day.average, day.sold
-                ));
-            }
-        }
-        data.push_str(&format!(
-            "\n\nThe player looked for: {item}. Using this market data, answer the player's last message. Answer ONLY with the JSON object described before. Include \"furni\" only if the layout changes."
-        ));
-        self.send_market_answer(data);
-    }
 }
-
 #[actions]
 impl Agent {
+    /// Searches the shop of plugins for plugins that can do something Agent cannot do. Use it when the player asks for a plugin or a capability no installed plugin offers. The answer says if the shop is still loading, or lists matching plugins with whether they are installed.
+    #[tool]
+    fn search_plugins(&mut self, words: String) -> String {
+        let found = Plugins.search(&words);
+        if !found.ready {
+            return "The plugin shop is still loading. Try again in a moment.".to_owned();
+        }
+        if found.offers.is_empty() {
+            return format!("No plugin in the shop matches \"{}\".", words.trim());
+        }
+        found
+            .offers
+            .into_iter()
+            .map(|offer| {
+                let authors = offer.authors.join(", ");
+                let state = if offer.installed { "installed" } else { "not installed" };
+                let category = offer
+                    .category
+                    .map(|category| format!(" [{category}]"))
+                    .unwrap_or_default();
+                format!(
+                    "- {} ({}) by {}: {} ({}, version {}){}",
+                    offer.name, offer.id, authors, offer.description, state, offer.version, category
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     /// Plans a room with AI and copies it as a preset for Ezbuilder or Presets.
     #[window("Agent", width = 720)]
     #[command("agent")]

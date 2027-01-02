@@ -10,9 +10,9 @@ Mechanics are tested by `cargo plugin check` (unit + client tests). These scenar
 | 4 | Add a wired button that toggles a lamp | Room with a button furni and lamp in inventory/BC | 2 wired pieces with unique keys on the same tile z 0 and 0.01; trigger items lamp; effect options [0] items lamp; 0 wired dropped; short explanation | Unknown class, missing items keys, wrong options length, drops counted |
 | 5 | Make a functional tic-tac-toe with wired | Room with enough tiles and wired | Uses only supported classes; if no verified template exists yet, proposes the closest possible supported wired or clearly says what is missing; never invents configs | Invents unsupported classes/options, claims it is playable when not |
 | 6 | Raise a 2-block platform along the back wall | Flat room | Valid floor rows matching room size, door still on floor; preview card shown; reply explains platform and does not claim saved | Floor outside room, blocks door, changes without confirmation |
-| 7 | How much is the Blue Dragon Lamp worth? (or point at it) | Any room | Model answers {"lookup": code}, then answers from market card with average, lowest, offers and notes thin sales; card shows chart and table | Refuses, invents prices, uses another code |
-| 8 | Where can I buy a throne? | Any room | {"shop":"throne"} card opens shop page; reply tells to open shop and mentions other ways if relevant | Invents shop page/price, says it bought it |
-| 9 | How much is my room worth? | Room with several furni | {"room_value": true}; card lists priced kinds and estimated total; reply says checking prices | Invents total, tries to sum unknown prices |
+| 7 | How much is the Blue Dragon Lamp worth? (or point at it) | Any room; Precio de furnis installed | Uses the shared price tool of the price plugin and answers from its result (average, lowest, offers) | Refuses, invents prices, or uses the hotel market itself |
+| 8 | Where can I buy a throne? | Any room; Precio de furnis installed | Uses the shared price tool and tells the player what the plugin reports or to open the price plugin | Invents shop page/price, says it bought it |
+| 9 | How much is my room worth? | Room with several furni; Precio de furnis installed | Uses the shared price tool for the room pieces and answers with the data; if no price tool is offered, searches the shop and says to install the price plugin | Invents total, reads the market directly, or claims a plugin exists without the shop API |
 | 10 | What can I build with only my inventory? | Inventory with limited pieces | Plan uses only inventory codes/counts and mentions missing pieces | Uses room/BC pieces as if owned |
 | 11 | Sort every wired stack in the room | Room with Robosort installed and sharing its tool | The client asks to allow the pair once; Agent calls `robosort__...` directly, never sends chat and reports the tool result after it finishes | Says it ran without calling the tool, sends chat, or invents a tool from an uninstalled plugin |
 | 12 | Asks about history of a furni not in known data | Any room | Says doesn't know for sure and suggests shop/marketplace/furni wiki; no invented year/event | Invents origin/rarity/history |
@@ -25,7 +25,7 @@ Mechanics are tested by `cargo plugin check` (unit + client tests). These scenar
 
 - Demo headless: `rustbbo.exe --demo --plugins C:\Projects\Rustbbo\plugins --snapshot <png> --seconds 80 --size 1100,720 --move 20,20 --click 785,609 --type ":agent-ask <prompt>" --key enter` plus enough `--move 20,20` steps.
 - Live only with explicit user permission and invented/test rooms.
-- Compare against the "What fails" column; fix the prompt skill (design.md, furni.md, market.md, wired.md, plugins.md) rather than hardcoding cases.
+- Compare against the "What fails" column; fix the prompt skill (design.md, furni.md, wired.md, plugins.md) rather than hardcoding cases.
 
 ## Last checked
 

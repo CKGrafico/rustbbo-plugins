@@ -33,11 +33,8 @@ struct Answer {
     reply: String,
     furni: Option<Vec<Piece>>,
     wired: Option<wired::Input>,
-    lookup: Option<String>,
     floor: Option<FloorInput>,
     save: Option<String>,
-    shop: Option<String>,
-    room_value: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -55,8 +52,6 @@ pub struct Parsed {
     pub wired: Option<Wired>,
     pub floor: Option<FloorProposal>,
     pub save: Option<String>,
-    pub shop: Option<String>,
-    pub room_value: bool,
     pub dropped: usize,
     pub missing: Vec<(String, i32)>,
     pub wired_dropped: usize,
@@ -66,12 +61,6 @@ fn json_part(text: &str) -> Option<&str> {
     let start = text.find('{')?;
     let end = text.rfind('}')?;
     (end > start).then_some(&text[start..=end])
-}
-
-pub fn lookup_of(text: &str) -> Option<String> {
-    let answer = json_part(text).and_then(|part| serde_json::from_str::<Answer>(part).ok())?;
-    let item = answer.lookup?.trim().to_owned();
-    (!item.is_empty()).then_some(item)
 }
 
 fn parse_floor(input: Option<FloorInput>) -> Option<FloorProposal> {
@@ -137,16 +126,6 @@ fn parse_floor(input: Option<FloorInput>) -> Option<FloorProposal> {
     })
 }
 
-fn parse_shop(input: Option<String>) -> Option<String> {
-    let code = input?.trim().to_owned();
-    let valid = !code.is_empty()
-        && code.len() <= 64
-        && code
-            .chars()
-            .all(|letter| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-' | '*'));
-    valid.then_some(code)
-}
-
 fn parse_save(input: Option<String>) -> Option<String> {
     let name = input?.trim().to_owned();
     let valid = !name.is_empty()
@@ -170,8 +149,6 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
     let reply = answer.reply.trim().to_owned();
     let floor = parse_floor(answer.floor);
     let save = parse_save(answer.save);
-    let shop = parse_shop(answer.shop);
-    let room_value = answer.room_value.unwrap_or(false);
     let Some(given) = answer.furni else {
         return Parsed {
             reply,
@@ -179,8 +156,6 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
             wired: None,
             floor,
             save,
-            shop,
-            room_value,
             dropped: 0,
             missing: Vec::new(),
             wired_dropped: 0,
@@ -255,8 +230,6 @@ pub fn parse(text: &str, width: i32, length: i32, allowed: &BTreeMap<String, i32
         wired,
         floor,
         save,
-        shop,
-        room_value,
         dropped,
         missing: missing.into_iter().collect(),
         wired_dropped,
@@ -361,10 +334,7 @@ mod tests {
     }
 
     #[test]
-    fn it_reads_a_lookup_and_json_inside_fences() {
-        let fenced = "Here you go:\n```json\n{\"lookup\":\"sofa_blue\"}\n```";
-        assert_eq!(lookup_of(fenced).as_deref(), Some("sofa_blue"));
-        assert_eq!(lookup_of(r#"{"reply":"hi","furni":[]}"#), None);
+    fn it_reads_json_inside_fences() {
         let plain = parse("Just an idea", 6, 6, &allowed());
         assert_eq!(plain.reply, "Just an idea");
         assert!(plain.pieces.is_none());
@@ -504,28 +474,6 @@ mod tests {
             let text = format!(r#"{{"reply":"x","save":"{bad}"}}"#);
             assert!(parse(&text, 6, 6, &allowed()).save.is_none(), "{bad}");
         }
-    }
-
-    #[test]
-    fn a_shop_lookup_and_a_room_value_request_are_read() {
-        let shop = parse(
-            r#"{"reply":"In the shop","shop":"rare_dragonlamp*1"}"#,
-            6,
-            6,
-            &allowed(),
-        );
-        assert_eq!(shop.shop.as_deref(), Some("rare_dragonlamp*1"));
-        let bad = parse(r#"{"reply":"x","shop":"../x"}"#, 6, 6, &allowed());
-        assert!(bad.shop.is_none());
-        let value = parse(
-            r#"{"reply":"Checking","room_value":true}"#,
-            6,
-            6,
-            &allowed(),
-        );
-        assert!(value.room_value);
-        let plain = parse(r#"{"reply":"x"}"#, 6, 6, &allowed());
-        assert!(!plain.room_value);
     }
 
     #[test]

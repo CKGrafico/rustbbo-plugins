@@ -7,7 +7,6 @@ const GUIDE: &str = include_str!("guide.md");
 const DESIGN: &str = include_str!("design.md");
 const FURNI: &str = include_str!("furni.md");
 const HISTORY: &str = include_str!("history.md");
-const MARKET: &str = include_str!("market.md");
 const WIRED: &str = include_str!("wired.md");
 const PLUGINS: &str = include_str!("plugins.md");
 
@@ -18,7 +17,7 @@ pub struct Message {
 }
 
 pub fn instructions() -> String {
-    format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{HISTORY}\n\n{MARKET}\n\n{WIRED}\n\n{PLUGINS}")
+    format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{HISTORY}\n\n{WIRED}\n\n{PLUGINS}")
 }
 
 pub fn user_content(words: &str, snapshot: &Snapshot) -> String {
