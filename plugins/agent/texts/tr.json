@@ -40,14 +40,6 @@
   "Show as blueprints": "Plan olarak göster",
   "Hi, I'm Agent. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Merhaba, ben Agent. Odanı nasıl istediğini söyle, ben de inşa etmeden önce görebilmen için onu planlarla çizeyim.",
   "Sources": "Kaynaklar",
-  "Furniture and wired knowledge is based on these fan sites:": "Mobilya ve wired bilgisi bu hayran sitelerine dayanır:",
-  "WiredSnippets": "WiredSnippets",
-  "Habbox Wiki": "Habbox Wiki",
-  "HabbOne Furnidex": "HabbOne Furnidex",
-  "HabbOne WIRED Wiki": "HabbOne WIRED Wiki",
-  "HabboBites Wired Guides": "HabboBites Wired Guides",
-  "EASYWIRED": "EASYWIRED",
-  "Habborator Furniture Charts": "Habborator Furniture Charts",
   "{} wired settings were left out": "{} wired ayarı dışarıda bırakıldı",
   "words": "kelimeler",
   "You": "Sen",
@@ -74,5 +66,6 @@
   "Furniture descriptions and states come from the furniture index by cebolla1.": "Mobilya açıklamaları ve durumları cebolla1'in mobilya dizininden gelir.",
   "Choose an AI in AI for plugins to start designing rooms.": "Oda tasarlamaya başlamak için Eklentiler için yapay zekâ bölümünden bir yapay zekâ seç.",
   "Choose AI": "Yapay zekâ seç",
-  "Choose an AI in AI for plugins": "Eklentiler için yapay zekâ bölümünden bir yapay zekâ seç"
+  "Choose an AI in AI for plugins": "Eklentiler için yapay zekâ bölümünden bir yapay zekâ seç",
+  "Wired knowledge is based on the Wired Club documentation: https://docs.wiredclub.com.br/": "Wired bilgisi Wired Club belgelerine dayanır: https://docs.wiredclub.com.br/"
 }

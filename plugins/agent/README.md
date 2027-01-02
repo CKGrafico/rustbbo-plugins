@@ -57,14 +57,7 @@ The model is trained with focused skill documents that are compiled into its pro
 
 ## Sources
 
-Furniture and wired knowledge draws on these international fan sites (listed in Settings):
+Furniture and wired knowledge draws on:
 
-- https://wiredsnippets.com/ — WiredSnippets, wired guides, overviews and interactive courses
-- https://habboxwiki.com/ — Habbox Wiki, furni listings and catalogs
-- https://www.habbone.fr/furnidex — HabbOne Furnidex, every furni across the hotels
-- https://www.habbone.fr/wiki/wired — HabbOne WIRED Wiki, every wired box, its settings and behaviour
-- https://www.habbobites.com/articles/wired-guides — HabboBites Wired Guides
-- https://www.easywired.de/ — EASYWIRED, German wired tutorials and articles
-- https://habborator.org/furniture/ — Habborator Furniture Charts
-
-Furniture descriptions, colours, tags and states come from the furniture index shared by cebolla1 (compacted into `src/furni_index.tsv`).
+- https://docs.wiredclub.com.br/ — Wired Club Docs (community Wired documentation, with `llms.txt` and `llms-full.txt`)
+- The furniture index shared by cebolla1 (compacted into `src/furni_index.tsv`, with `furni_index_offsets.rs` for lookups).

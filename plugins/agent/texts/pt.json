@@ -40,14 +40,6 @@
   "Show as blueprints": "Mostrar como plantas",
   "Hi, I'm Agent. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Olá, sou a Agent. Diga como você quer o seu quarto e eu o desenho com plantas para você ver antes de construí-lo.",
   "Sources": "Fontes",
-  "Furniture and wired knowledge is based on these fan sites:": "O conhecimento de móveis e wired baseia-se nestes sites de fãs:",
-  "WiredSnippets": "WiredSnippets",
-  "Habbox Wiki": "Habbox Wiki",
-  "HabbOne Furnidex": "HabbOne Furnidex",
-  "HabbOne WIRED Wiki": "HabbOne WIRED Wiki",
-  "HabboBites Wired Guides": "HabboBites Wired Guides",
-  "EASYWIRED": "EASYWIRED",
-  "Habborator Furniture Charts": "Habborator Furniture Charts",
   "{} wired settings were left out": "{} configurações de wired ficaram de fora",
   "words": "palavras",
   "You": "Você",
@@ -74,5 +66,6 @@
   "Furniture descriptions and states come from the furniture index by cebolla1.": "As descrições e estados dos móveis vêm do índice de móveis de cebolla1.",
   "Choose an AI in AI for plugins to start designing rooms.": "Escolha uma IA em IA para plugins para começar a desenhar quartos.",
   "Choose AI": "Escolher IA",
-  "Choose an AI in AI for plugins": "Escolha uma IA em IA para plugins"
+  "Choose an AI in AI for plugins": "Escolha uma IA em IA para plugins",
+  "Wired knowledge is based on the Wired Club documentation: https://docs.wiredclub.com.br/": "O conhecimento de wired baseia-se na documentação do Wired Club: https://docs.wiredclub.com.br/"
 }

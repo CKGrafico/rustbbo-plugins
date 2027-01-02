@@ -40,14 +40,6 @@
   "Show as blueprints": "Als blauwdrukken tonen",
   "Hi, I'm Agent. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Hoi, ik ben Agent. Vertel me hoe je je kamer wilt en ik teken die met blauwdrukken zodat je hem ziet voordat je hem bouwt.",
   "Sources": "Bronnen",
-  "Furniture and wired knowledge is based on these fan sites:": "Kennis over meubels en wired is gebaseerd op deze fansites:",
-  "WiredSnippets": "WiredSnippets",
-  "Habbox Wiki": "Habbox Wiki",
-  "HabbOne Furnidex": "HabbOne Furnidex",
-  "HabbOne WIRED Wiki": "HabbOne WIRED Wiki",
-  "HabboBites Wired Guides": "HabboBites Wired Guides",
-  "EASYWIRED": "EASYWIRED",
-  "Habborator Furniture Charts": "Habborator Furniture Charts",
   "{} wired settings were left out": "{} wired-instellingen zijn weggelaten",
   "words": "woorden",
   "You": "Jij",
@@ -74,5 +66,6 @@
   "Furniture descriptions and states come from the furniture index by cebolla1.": "Meubelbeschrijvingen en -staten komen uit de meubelindex van cebolla1.",
   "Choose an AI in AI for plugins to start designing rooms.": "Kies een AI in AI voor plugins om kamers te ontwerpen.",
   "Choose AI": "AI kiezen",
-  "Choose an AI in AI for plugins": "Kies een AI in AI voor plugins"
+  "Choose an AI in AI for plugins": "Kies een AI in AI voor plugins",
+  "Wired knowledge is based on the Wired Club documentation: https://docs.wiredclub.com.br/": "Kennis over wired is gebaseerd op de Wired Club-documentatie: https://docs.wiredclub.com.br/"
 }

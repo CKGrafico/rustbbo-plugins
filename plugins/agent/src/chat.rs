@@ -126,19 +126,8 @@ impl Agent {
         ui.toggle("Include my inventory", &mut self.send_inventory);
         ui.toggle("Include Builders Club", &mut self.use_club);
         ui.fold("Sources", |ui| {
-            ui.text("Furniture and wired knowledge is based on these fan sites:")
+            ui.text("Wired knowledge is based on the Wired Club documentation: https://docs.wiredclub.com.br/")
                 .small();
-            for name in [
-                "WiredSnippets",
-                "Habbox Wiki",
-                "HabbOne Furnidex",
-                "HabbOne WIRED Wiki",
-                "HabboBites Wired Guides",
-                "EASYWIRED",
-                "Habborator Furniture Charts",
-            ] {
-                ui.text(name).small();
-            }
             ui.text("Furniture descriptions and states come from the furniture index by cebolla1.")
                 .small();
         });

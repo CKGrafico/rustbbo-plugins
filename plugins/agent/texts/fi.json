@@ -40,14 +40,6 @@
   "Show as blueprints": "Näytä suunnitelmina",
   "Hi, I'm Agent. Tell me how you want your room and I'll draw it with blueprints so you can see it before building it.": "Hei, olen Agent. Kerro, millaisen huoneen haluat, niin piirrän sen suunnitelmina, jotta näet sen ennen rakentamista.",
   "Sources": "Lähteet",
-  "Furniture and wired knowledge is based on these fan sites:": "Kaluste- ja wired-tietämys perustuu näihin fanisivustoihin:",
-  "WiredSnippets": "WiredSnippets",
-  "Habbox Wiki": "Habbox Wiki",
-  "HabbOne Furnidex": "HabbOne Furnidex",
-  "HabbOne WIRED Wiki": "HabbOne WIRED Wiki",
-  "HabboBites Wired Guides": "HabboBites Wired Guides",
-  "EASYWIRED": "EASYWIRED",
-  "Habborator Furniture Charts": "Habborator Furniture Charts",
   "{} wired settings were left out": "{} wired-asetuksia jätettiin pois",
   "words": "sanat",
   "You": "Sinä",
@@ -74,5 +66,6 @@
   "Furniture descriptions and states come from the furniture index by cebolla1.": "Huonekalujen kuvaukset ja tilat tulevat cebolla1:n huonekaluhakemistosta.",
   "Choose an AI in AI for plugins to start designing rooms.": "Valitse tekoäly kohdasta Tekoäly lisäosille aloittaaksesi huoneiden suunnittelun.",
   "Choose AI": "Valitse tekoäly",
-  "Choose an AI in AI for plugins": "Valitse tekoäly kohdasta Tekoäly lisäosille"
+  "Choose an AI in AI for plugins": "Valitse tekoäly kohdasta Tekoäly lisäosille",
+  "Wired knowledge is based on the Wired Club documentation: https://docs.wiredclub.com.br/": "Wired-tietämys perustuu Wired Clubin dokumentaatioon: https://docs.wiredclub.com.br/"
 }

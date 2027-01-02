@@ -68,13 +68,7 @@ Use `:agent-ask <words>` to ask from chat without clicking UI controls. Multiple
 ## Sources (also shown in Settings → Sources)
 
 Furniture and wired knowledge draws on:
-- https://wiredsnippets.com/ (wired guides, overviews, courses)
-- https://habboxwiki.com/ (furni and wired wiki)
-- https://www.habbone.fr/furnidex (every furni across hotels)
-- https://www.habbone.fr/wiki/wired (wired boxes, measured settings)
-- https://www.habbobites.com/articles/wired-guides
-- https://www.easywired.de/
-- https://habborator.org/furniture/
-- The furniture index shared by cebolla1 (embedded as `src/furni_index.tsv`).
+- https://docs.wiredclub.com.br/ (Wired Club Docs; LLM index at https://docs.wiredclub.com.br/llms.txt and full text at https://docs.wiredclub.com.br/llms-full.txt)
+- The furniture index shared by cebolla1 (embedded as `src/furni_index.tsv`, with `furni_index_offsets.rs` for lookups).
 
 When new knowledge from a website is added to `src/guide.md` or another guide, update this list, the README and the Settings `Sources` fold.
