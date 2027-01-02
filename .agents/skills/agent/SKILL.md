@@ -17,7 +17,8 @@ Agent is the Rustbbo plugin at `plugins/agent/`. It is written in Rust (WASM) wi
 - `src/design.md` — room design playbook: process, archetypes, composition and follow-up rules.
 - `src/furni.md` — furniture knowledge rules (no invented history/rarity, colours/materials).
 - `src/furni_db.rs` and `src/furni_index.tsv` — embedded furniture index (description, colours, tags, size, rotations, states) from cebolla1's `furni-index.rar`; `tools/furni_index.py` compacts a new `furni_index.jsonl` into the table.
-- `src/wired.md` — wired catalogue, supported classes, recipes and design checklist.
+- `src/wired.md` — wired guide, common classes, recipes and design checklist.
+- `src/wired_catalog.md` and `src/wired_catalog.rs` — generated from Wired Club catalog.json: full class catalog and validation rules.
 - `src/plugins.md` — how to use shared tools from other plugins, delegate prices to the price plugin and search the plugin shop with `search_plugins`.
 - `docs/agent-evals.md` (repo) — quality scenarios to check in demo before/after changing the skills.
 - `docs/agent-master-plan.md` (repo) — current status and roadmap.

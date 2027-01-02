@@ -24,25 +24,6 @@ pub enum Family {
     Variable,
 }
 
-impl Family {
-    fn of_code(code: &str) -> Option<Self> {
-        const PREFIXES: [(&str, Family); 9] = [
-            ("wf_trg_", Family::Trigger),
-            ("wf_cnd_", Family::Condition),
-            ("wf_act_", Family::Effect),
-            ("wf_xtra_", Family::Addon),
-            ("wf_slc_", Family::Selector),
-            ("wf_var_", Family::Variable),
-            ("wf_proto_trg_", Family::Trigger),
-            ("wf_proto_cnd_", Family::Condition),
-            ("wf_ltdproto_act_", Family::Effect),
-        ];
-        PREFIXES
-            .iter()
-            .find(|(prefix, _)| code.starts_with(prefix))
-            .map(|(_, family)| *family)
-    }
-}
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Box {
@@ -256,6 +237,12 @@ enum ItemsRule {
     Optional,
 }
 
+include!("wired_catalog.rs");
+
+fn catalog_entry(code: &str) -> Option<&'static CatalogEntry> {
+    CATALOG.binary_search_by_key(&code, |entry| entry.code).ok().map(|index| &CATALOG[index])
+}
+
 #[derive(Debug, Clone, Copy)]
 struct Spec {
     family: Family,
@@ -268,6 +255,7 @@ struct Spec {
     delay: bool,
     quantifier: bool,
     selector_options: bool,
+    allow_second: bool,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -293,6 +281,7 @@ const fn spec(
         delay,
         quantifier,
         selector_options: false,
+        allow_second: false,
     }
 }
 
@@ -308,6 +297,7 @@ const fn selector(options: &'static [usize], items: ItemsRule) -> Spec {
         delay: false,
         quantifier: false,
         selector_options: true,
+        allow_second: false,
     }
 }
 
@@ -373,7 +363,22 @@ fn class_spec(code: &str) -> Option<Spec> {
         "wf_var_user" => spec(Variable, &[2], Name, None, 0, false, false, false, false),
         "wf_var_furni" => spec(Variable, &[2], Name, None, 0, false, false, false, false),
         "wf_var_context" => spec(Variable, &[1], Name, None, 0, false, false, false, false),
-        _ => return std::option::Option::None,
+        _ => {
+            let entry = catalog_entry(code)?;
+            return Some(Spec {
+                family: entry.family,
+                options: entry.option_counts,
+                config: entry.config,
+                items: ItemsRule::Optional,
+                variables: entry.variables,
+                furni_sources: true,
+                user_sources: true,
+                delay: entry.family == Family::Effect,
+                quantifier: entry.family == Family::Condition,
+                selector_options: entry.family == Family::Selector,
+                allow_second: true,
+            });
+        }
     };
     Some(known)
 }
@@ -466,7 +471,9 @@ fn options_valid(code: &str, options: &[i32]) -> bool {
                 && at(1).is_some_and(|value| matches!(value, 1 | 10))
         }
         "wf_var_context" => at(0).is_some_and(|value| matches!(value, 0 | 1)),
-        _ => true,
+        _ => catalog_entry(code).is_none_or(|entry| {
+            entry.options.iter().enumerate().all(|(at, rule)| rule.allows(options[at]))
+        }),
     }
 }
 
@@ -503,7 +510,9 @@ fn target_defaults(code: &str, options: &[i32]) -> (Vec<i32>, Vec<i32>) {
             1 => (Vec::new(), vec![0]),
             _ => (Vec::new(), Vec::new()),
         },
-        _ => (Vec::new(), Vec::new()),
+        _ => catalog_entry(code).map_or_else(|| (Vec::new(), Vec::new()), |entry| {
+            (entry.default_furni.into_iter().collect(), entry.default_user.into_iter().collect())
+        }),
     }
 }
 
@@ -527,6 +536,7 @@ fn check_variables(
     code: &str,
     variable_ids: &mut [String],
     map: &BTreeMap<String, String>,
+    expected: usize,
 ) -> bool {
     let lookup = |raw: &str| -> Option<String> {
         let id = raw.trim();
@@ -555,7 +565,8 @@ fn check_variables(
         "wf_cnd_var_val_match" | "wf_act_change_var_val" | "wf_act_give_var" => {
             variable_ids.len() == 2 && real(&variable_ids[0])
         }
-        _ => variable_ids.is_empty(),
+        _ if expected == 0 => variable_ids.is_empty(),
+        _ => variable_ids.len() == expected && variable_ids.first().is_none_or(real),
     }
 }
 
@@ -618,10 +629,7 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         let Some(spec) = class_spec(code) else {
             return false;
         };
-        if spec.family != family
-            || Family::of_code(code) != Some(family)
-            || !used.insert(piece_key.to_owned())
-        {
+        if spec.family != family || !used.insert(piece_key.to_owned()) {
             return false;
         }
         if !spec.options.contains(&entry.options.len()) || !options_valid(code, &entry.options) {
@@ -630,9 +638,6 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         let Some(config) = normalize_config(spec.config, &entry.config) else {
             return false;
         };
-        if entry.second_items.len() > MOST_ITEMS {
-            return false;
-        }
         if entry.items.len() > MOST_ITEMS
             || (spec.items == ItemsRule::None && !entry.items.is_empty())
         {
@@ -641,7 +646,9 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         if spec.items == ItemsRule::Required && entry.items.is_empty() {
             return false;
         }
-        if !entry.second_items.is_empty() {
+        if entry.second_items.len() > MOST_ITEMS
+            || (!spec.allow_second && !entry.second_items.is_empty())
+        {
             return false;
         }
         let items: Vec<String> = entry
@@ -650,6 +657,14 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
             .map(|item| item.trim().to_owned())
             .collect();
         if items.iter().any(|item| !keys.contains_key(item.as_str())) {
+            return false;
+        }
+        let second_items: Vec<String> = entry
+            .second_items
+            .iter()
+            .map(|item| item.trim().to_owned())
+            .collect();
+        if second_items.iter().any(|item| !keys.contains_key(item.as_str())) {
             return false;
         }
         if !spec.furni_sources && !entry.furni_sources.is_empty() {
@@ -677,17 +692,20 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
             return false;
         }
         if spec.variables > 0 {
-            if !check_variables(code, &mut variable_ids, &map) {
+            if !check_variables(code, &mut variable_ids, &map, spec.variables) {
                 return false;
             }
             let expects_variable = match code {
                 "wf_cnd_var_val_match" | "wf_act_change_var_val" => {
-                    entry.options.get(2).copied().unwrap_or(0) != 0
+                    Some(entry.options.get(2).copied().unwrap_or(0) != 0)
                 }
-                "wf_act_give_var" => entry.options.get(4).copied().unwrap_or(0) != 0,
-                _ => false,
+                "wf_act_give_var" => Some(entry.options.get(4).copied().unwrap_or(0) != 0),
+                _ => None,
             };
-            if variable_ids.len() == 2 && expects_variable == is_fixed_variable(&variable_ids[1]) {
+            if let Some(expects_variable) = expects_variable
+                && variable_ids.len() == 2
+                && expects_variable == is_fixed_variable(&variable_ids[1])
+            {
                 return false;
             }
         }
@@ -760,7 +778,7 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
             options: entry.options.clone(),
             config,
             items,
-            second_items: Vec::new(),
+            second_items,
             furni_sources,
             user_sources,
             variable_ids,
@@ -898,55 +916,6 @@ pub fn export_json(pieces: &[Piece], wired: &Wired) -> Option<String> {
     serde_json::to_string(&out).ok()
 }
 
-pub const SUPPORTED: [(&str, &str); 35] = [
-    ("wf_trg_click_furni", "Wired Trigger: User Clicks Furni"),
-    ("wf_trg_click_tile", "Wired Trigger: User Clicks Tile"),
-    ("wf_trg_click_user", "Wired Trigger: User Clicks User"),
-    ("wf_trg_enter_room", "Wired Trigger: User Enters Room"),
-    ("wf_trg_leave_room", "Wired Trigger: User Leaves Room"),
-    (
-        "wf_trg_says_something",
-        "Wired Trigger: User Says Something",
-    ),
-    ("wf_trg_periodically", "Wired Trigger: Repeats Effect"),
-    ("wf_trg_stuff_state", "Wired Trigger: Furni State Changed"),
-    ("wf_trg_recv_signal", "Wired Trigger: Receive Signal"),
-    ("wf_cnd_actor_in_team", "Wired Condition: User is in Team"),
-    ("wf_cnd_stuff_is", "Wired Condition: Furni Matches"),
-    ("wf_cnd_has_var", "Wired Condition: Has Variable"),
-    (
-        "wf_cnd_neg_has_var",
-        "Wired Condition: Negative Has Variable",
-    ),
-    (
-        "wf_cnd_var_val_match",
-        "Wired Condition: Variable Value Matches",
-    ),
-    ("wf_cnd_slc_quantity", "Wired Condition: Selection Amount"),
-    ("wf_cnd_actor_dir", "Wired Condition: User Direction"),
-    ("wf_cnd_time_more_than", "Wired Condition: Time More Than"),
-    ("wf_slc_furni_picks", "Wired Selector: Furni Picks"),
-    ("wf_slc_furni_signal", "Wired Selector: Signal Furni"),
-    ("wf_slc_users_signal", "Wired Selector: Signal Users"),
-    ("wf_act_toggle_state", "Wired Effect: Toggle Furni State"),
-    ("wf_act_move_rotate", "Wired Effect: Move and Rotate Furni"),
-    ("wf_act_show_message", "Wired Effect: Show Message"),
-    ("wf_act_give_score", "Wired Effect: Give Score"),
-    (
-        "wf_act_change_var_val",
-        "Wired Effect: Change Variable Value",
-    ),
-    ("wf_act_remove_var", "Wired Effect: Remove Variable"),
-    ("wf_act_give_var", "Wired Effect: Give Variable"),
-    ("wf_act_freeze", "Wired Effect: Freeze User"),
-    ("wf_act_reset_timers", "Wired Effect: Reset Timers"),
-    ("wf_xtra_exec_in_order", "Wired Extra: Execute in Order"),
-    ("wf_xtra_unseen", "Wired Extra: Cyclic Effect"),
-    ("wf_var_room", "Wired Variable: Room Variable"),
-    ("wf_var_user", "Wired Variable: User Variable"),
-    ("wf_var_furni", "Wired Variable: Furni Variable"),
-    ("wf_var_context", "Wired Variable: Context Variable"),
-];
 
 pub fn label(code: &str) -> Option<&'static str> {
     SUPPORTED

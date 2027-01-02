@@ -38,7 +38,7 @@ An effect or condition acts on a **target set**, chosen with `furniSources` (fur
 - `box`: the key of its wired piece in "furni".
 - `options`: list of integers, exact length and values shown below for that class.
 - `config`: text, only when the class uses it (shown below).
-- `items`: keys of picked pieces (max 20); `secondItems`: keys of second pick list (not used by supported classes).
+- `items`: keys of picked pieces (max 20); `secondItems`: keys of the second pick list when the class uses it.
 - `furniSources`: source codes for furniture targets; `userSources`: source codes for user targets.
 - `variableIds`: variable references, by variable name or id; `variableId`: set automatically for variable boxes.
 - `delay`: half-seconds (2 = 1 s), effects only, default 0.
@@ -59,9 +59,9 @@ Sources:
 
 A selector produces a set; point the effect or condition at it with source 200. A signal carries its own users and furniture; read them with source 201. When omitted, the defaults listed below apply. `items` are piece keys, never numbers.
 
-## Supported classes
+## Common classes quick reference
 
-Only use classes in this list. Any other wired class or invalid setting is dropped when the preset is built. Use the exact options layout below. The list has 35 classes: 9 triggers, 8 conditions, 3 selectors, 9 effects, 2 add-ons and 4 variables.
+The complete catalog of accepted classes is in the "Wired class catalog" section below. Any other wired class or invalid setting is dropped when the preset is built. Use the exact options layout given for each class. These notes cover the most common classes in more detail.
 
 Triggers:
 - `wf_trg_click_furni` — items: clicked furniture (required, 1-20); options []; config none; default furniSources [100].
@@ -72,7 +72,7 @@ Triggers:
 - `wf_trg_says_something` — options [hide_message 0|1, match 0 contains / 1 exact / 2 whole text, owner_only 0|1]; config: phrase (required).
 - `wf_trg_periodically` — options [interval in half-seconds 1-120] (2 = every 1 s).
 - `wf_trg_stuff_state` — options [0 any state change / 1 current state only]; items: furniture to watch (required); default furniSources [100].
-- `wf_trg_recv_signal` — options []; items: antenna furniture keys (required); default furniSources [100]. There is no send-signal box in this list, so use it only to listen.
+- `wf_trg_recv_signal` — options []; items: antenna furniture keys (required); default furniSources [100].
 
 Conditions (add `quantifier` 0 or 1; options check all targets or any):
 - `wf_cnd_actor_in_team` — options [team 1 red / 2 green / 3 blue / 4 yellow]; default userSources [0].
@@ -95,7 +95,7 @@ Effects (delay in half-seconds, default 0):
 - `wf_act_change_var_val` — options [target 0|1|-10|-20, operation, value_kind 0 literal / 1 variable, sign 0|-1, literal value, value_target 0|1|-10|-20, same_holder 0|1]; variableIds [variable, value variable or "n" for literal]; operations: 0 assign, 1 add, 2 subtract, 3 multiply, 4 divide, 5 power, 6 modulo (advanced: 40 minimum, 41 maximum, 50 random up to, 60 absolute, 100 AND, 101 OR, 102 XOR, 103 NOT, 104 shift left, 105 shift right, 110 bit count). For a literal put "n" as second variableId and value_target 0. Default source by target (0 -> furniSources [0], 1 -> userSources [0]).
 - `wf_act_remove_var` — options [target 0|1|-10|-20]; variableIds [variable].
 - `wf_act_give_var` — options [target, sign 0|-1, literal value, overwrite 0|1, value_kind 0 literal / 1 variable, value_target, same_holder 0|1]; variableIds [variable, value variable or "n"]; gives a variable to furniture/users. Default source by target.
-- `wf_act_freeze` — options [effect 0-4, cancel_on_teleport 0|1]; default userSources [0]. There is no unfreeze box in this list, so use it only where leaving the room or reloading clears it.
+- `wf_act_freeze` — options [effect 0-4, cancel_on_teleport 0|1]; default userSources [0].
 - `wf_act_reset_timers` — no options.
 
 Addons:

@@ -8,6 +8,7 @@ const DESIGN: &str = include_str!("design.md");
 const FURNI: &str = include_str!("furni.md");
 const HISTORY: &str = include_str!("history.md");
 const WIRED: &str = include_str!("wired.md");
+const WIRED_CATALOG: &str = include_str!("wired_catalog.md");
 const PLUGINS: &str = include_str!("plugins.md");
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,7 +18,7 @@ pub struct Message {
 }
 
 pub fn instructions() -> String {
-    format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{HISTORY}\n\n{WIRED}\n\n{PLUGINS}")
+    format!("{GUIDE}\n\n{DESIGN}\n\n{FURNI}\n\n{HISTORY}\n\n{WIRED}\n\n{WIRED_CATALOG}\n\n{PLUGINS}")
 }
 
 pub fn user_content(words: &str, snapshot: &Snapshot) -> String {

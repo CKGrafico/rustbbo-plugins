@@ -13,7 +13,7 @@ Made by CKGrafico. Needs Rustbbo with the plugins API and the `ai`, `inventory`,
 5. You can also ask questions. For prices, offers, room value or where to buy a furni, Agent uses the shared tool of the **Furni price** plugin when it is installed and the player allows the pair; Agent never reads the marketplace or shop APIs itself. For something no installed plugin does, Agent searches the plugin shop with the client API and tells you which plugin to install from **Plugins > Discover**.
 6. The answer is validated: only furniture that exists in the room or in your inventory, inside the room, with no more pieces than you have and with its height. Pieces that cannot be placed are left out and counted. Questions that do not change the layout keep the current plan.
 7. The chat is made of cards: message bubbles, suggestion chips, plan summary (pieces, wired boxes, variables), wired results and floor preview cards.
-8. **Wired**: ask for a button, a sign, a counter or a small game and Agent adds the wired boxes and their settings to the G-Presets JSON (35 supported classes with variables, conditions, selectors and effects).
+8. **Wired**: ask for a button, a sign, a counter or a small game and Agent adds the wired boxes and their settings to the G-Presets JSON (195 classes from the Wired Club catalog, with variables, conditions, selectors, effects, add-ons and triggers; the 15 classes with multiple free-text fields or unsupported data are not written by this JSON format).
 9. **Floor**: ask for a raised platform, a pool or a new shape and Agent shows a preview card; you open the floor editor, preview and save it with buttons in the chat.
 10. **Prices and shop**: there is a dedicated **Furni price** plugin. Agent talks to it through its shared price tool and relays its answer; it keeps no price data or market permissions of its own.
 11. **Other plugins**: other plugins can share tools with `#[tool(shared)]`. Agent uses them directly when they are offered to its talk; the player accepts each pair of plugins and the tool runs in the owner plugin with its permissions.
@@ -53,7 +53,7 @@ cargo plugin dev
 
 ## Model skills
 
-The model is trained with focused skill documents that are compiled into its prompt: `src/guide.md` (output contract), `src/design.md` (room design playbook and archetypes), `src/furni.md` (furniture knowledge rules) and `src/furni_db.rs` (the embedded furniture index that adds each piece's exact description, colours, tags, size, rotations and states to the prompt), `src/wired.md` (wired catalogue, recipes and checklist) and `src/plugins.md` (how to use shared tools from other plugins, prices and `search_plugins`). `docs/agent-evals.md` lists the quality scenarios checked in demo before changing them.
+The model is trained with focused skill documents that are compiled into its prompt: `src/guide.md` (output contract), `src/design.md` (room design playbook and archetypes), `src/furni.md` (furniture knowledge rules) and `src/furni_db.rs` (the embedded furniture index that adds each piece's exact description, colours, tags, size, rotations and states to the prompt), `src/wired.md` (wired guide, recipes and checklist) and `src/wired_catalog.md` (generated full Wired Club class catalog) and `src/plugins.md` (how to use shared tools from other plugins, prices and `search_plugins`). `docs/agent-evals.md` lists the quality scenarios checked in demo before changing them.
 
 ## Sources
 

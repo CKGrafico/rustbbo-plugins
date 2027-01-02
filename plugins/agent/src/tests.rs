@@ -396,6 +396,28 @@ fn a_piece_on_the_door_is_warned() {
 }
 
 #[test]
+fn catalog_wired_classes_are_validated_and_exported() {
+    let mut client = Client::with(Agent::default());
+    client.change_room(|room| {
+        room.width = 6;
+        room.length = 6;
+    });
+    client.room_has("lamp_1");
+    client.has_furni("wf_act_adjust_clock");
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "Adjust the clock");
+    window.click("Send");
+    client.ai_says(&content_response(json!({
+        "reply": "Adjusted",
+        "furni": [{"key": "clock", "code": "wf_act_adjust_clock", "x": 0, "y": 5}],
+        "wired": {"effects": [{"box": "clock", "options": [5, 10, 0, 1]}]}
+    })));
+    assert_eq!(client.plugin().wired_dropped, 0);
+    assert_eq!(client.plugin().wired.boxes(), 1);
+    assert_eq!(client.plugin().wired.effects[0].options, vec![5, 10, 0, 1]);
+}
+
+#[test]
 fn every_wired_recipe_is_valid() {
     let guide = include_str!("wired.md");
     let mut checked = 0;

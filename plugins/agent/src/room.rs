@@ -170,7 +170,7 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
         }
     }
     if use_club {
-        for (code, label) in wired::SUPPORTED {
+        for &(code, label) in wired::SUPPORTED {
             if !Inventory.is_lent(code) {
                 continue;
             }
