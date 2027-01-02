@@ -1,6 +1,7 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
-const DATA: &str = include_str!("furni_index.tsv");
+static DATA: &str = include_str!("furni_index.tsv");
+static OFFSETS: &[(&str, u32)] = include!("furni_index_offsets.rs");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Entry {
@@ -11,10 +12,6 @@ pub struct Entry {
     pub size: &'static str,
     pub rotations: &'static str,
     pub variants: &'static str,
-}
-
-fn code_of(line: &str) -> &str {
-    line.split('\t').next().unwrap_or_default()
 }
 
 fn parse(line: &'static str) -> Entry {
@@ -80,27 +77,30 @@ impl Entry {
     }
 }
 
+fn line_of(index: usize) -> Option<&'static str> {
+    let start = OFFSETS.get(index)?.1 as usize;
+    let end = OFFSETS.get(index + 1).map_or(DATA.len(), |(_, offset)| *offset as usize);
+    DATA.get(start..end).map(|line| line.trim_end_matches('\n'))
+}
+
 pub fn find(code: &str) -> Option<Entry> {
     let code = code.trim();
     if code.is_empty() {
         return None;
     }
-    DATA.lines().find(|line| code_of(line) == code).map(parse)
+    let index = OFFSETS.binary_search_by_key(&code, |(name, _)| *name).ok()?;
+    line_of(index).map(parse)
 }
 
 pub fn notes<'a>(codes: impl IntoIterator<Item = &'a str>) -> BTreeMap<&'a str, String> {
-    let wanted: BTreeSet<&'a str> = codes.into_iter().map(str::trim).filter(|code| !code.is_empty()).collect();
     let mut found = BTreeMap::new();
-    if wanted.is_empty() {
-        return found;
-    }
-    for line in DATA.lines() {
-        let Some(&original) = wanted.get(code_of(line)) else {
+    for code in codes {
+        let wanted = code.trim();
+        if wanted.is_empty() || found.contains_key(wanted) {
             continue;
-        };
-        found.insert(original, parse(line).brief());
-        if found.len() == wanted.len() {
-            break;
+        }
+        if let Some(entry) = find(wanted) {
+            found.insert(wanted, entry.brief());
         }
     }
     found

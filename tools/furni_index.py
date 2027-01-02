@@ -44,9 +44,20 @@ def compact(source, target):
             )
             rows.append((code, desc, colors, tags, size, rotations, variants))
     rows.sort(key=lambda row: row[0])
+    offset = 0
     with open(target, "w", encoding="utf-8", newline="\n") as handle:
         for row in rows:
-            handle.write("\t".join(row) + "\n")
+            line = "\t".join(row) + "\n"
+            handle.write(line)
+            offset += len(line.encode("utf-8"))
+    offsets = []
+    offset = 0
+    for row in rows:
+        offsets.append(f"({json.dumps(row[0])}, {offset})")
+        offset += len(("\t".join(row) + "\n").encode("utf-8"))
+    index_path = os.path.splitext(target)[0] + "_offsets.rs"
+    with open(index_path, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("&[\n" + ",\n".join(offsets) + ",\n]\n")
     return len(rows)
 
 

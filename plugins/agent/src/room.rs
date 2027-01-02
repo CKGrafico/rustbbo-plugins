@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use plugins::prelude::*;
 
@@ -6,11 +6,7 @@ use crate::wired;
 
 const MOST_ROOM: usize = 160;
 const MOST_STOCK: usize = 160;
-const MOST_LENT: usize = 280;
-const LENT_SEARCHES: [&str; 27] = [
-    "", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r",
-    "s", "t", "u", "v", "w", "x", "y", "z",
-];
+const MOST_LENT: usize = 100;
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct RoomPiece {
@@ -138,31 +134,20 @@ pub fn current(send_inventory: bool, use_club: bool) -> Option<Snapshot> {
     }
     let mut lent = Vec::new();
     if use_club {
-        let mut seen: BTreeSet<String> = BTreeSet::new();
-        'search: for probe in LENT_SEARCHES {
-            for class in Inventory.search_lent(probe) {
-                if class.on_wall || !seen.insert(class.code.clone()) {
-                    continue;
-                }
-                if is_wired(&class.code) {
-                    continue;
-                }
-                if !Inventory.is_lent(&class.code) {
-                    continue;
-                }
-                allowed
-                    .entry(class.code.clone())
-                    .or_insert_with(|| MOST_ROOM as i32);
-                lent.push(Stock {
-                    code: class.code.clone(),
-                    name: class.name.clone(),
-                    count: 1,
-                    width: class.width,
-                    length: class.length,
-                });
-                if lent.len() >= MOST_LENT {
-                    break 'search;
-                }
+        for class in Inventory.search_lent("") {
+            if class.on_wall || is_wired(&class.code) || !Inventory.is_lent(&class.code) {
+                continue;
+            }
+            allowed.entry(class.code.clone()).or_insert(MOST_ROOM as i32);
+            lent.push(Stock {
+                code: class.code,
+                name: class.name,
+                count: 1,
+                width: class.width,
+                length: class.length,
+            });
+            if lent.len() >= MOST_LENT {
+                break;
             }
         }
     }
