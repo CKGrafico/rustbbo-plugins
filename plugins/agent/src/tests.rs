@@ -79,6 +79,21 @@ fn a_plan_is_shown_with_blueprints_and_copied_as_a_preset() {
 }
 
 #[test]
+fn an_answer_for_a_room_you_left_is_left_out() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "A cosy corner");
+    window.click("Send");
+    assert!(client.plugin().asking);
+    client.enter_room("Another room");
+    assert!(!client.plugin().asking);
+    client.ai_says(&response("A cosy corner", &[("sofa_blue", 2, 3, 4)]));
+    assert!(client.plugin().answer.is_empty());
+    assert!(client.plugin().turns.is_empty());
+    assert!(!client.plugin().ghosts);
+}
+
+#[test]
 fn a_failed_ai_request_shows_why() {
     let mut client = room_with_furniture();
     let mut window = client.open(Agent::PANEL);

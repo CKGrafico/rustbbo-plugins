@@ -722,7 +722,7 @@ impl Agent {
             }
             BotShape::Squircle => {
                 let x = 8 - grow;
-                let y = 7 - grow;
+                let y = 7 - grow + bob;
                 let size = (32 + grow * 2) as u32;
                 let radius = (9 + grow) as u32;
                 let r = radius as i32;
@@ -737,7 +737,7 @@ impl Agent {
                     (x + r, y + s - r),
                     (x + s - r, y + s - r),
                 ] {
-                    draw.circle((cx, cy + bob), radius).color(color);
+                    draw.circle((cx, cy), radius).color(color);
                 }
             }
             BotShape::Pebble => {
