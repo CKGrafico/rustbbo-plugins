@@ -286,7 +286,7 @@ fn agent_searches_the_plugin_shop_for_plugins_it_does_not_have() {
     let mut client = room_with_furniture();
     client.shop_has(PluginOffer {
         id: "furni-price".to_owned(),
-        name: "Precio de furnis".to_owned(),
+        name: "Furni price".to_owned(),
         description: "Shows what a furni costs in the marketplace and the shop".to_owned(),
         authors: vec!["-Habbito".to_owned()],
         version: "1.6.1".to_owned(),
@@ -299,14 +299,14 @@ fn agent_searches_the_plugin_shop_for_plugins_it_does_not_have() {
     let told = client
         .ai_uses("search_plugins", r#"{"words":"furni"}"#)
         .expect("it searches the shop");
-    assert!(told.contains("Precio de furnis (furni-price)"), "{told}");
+    assert!(told.contains("Furni price (furni-price)"), "{told}");
     assert!(told.contains("not installed"), "{told}");
     assert!(told.contains("Shows what a furni costs"), "{told}");
-    client.ai_says(&reply_only("I found Precio de furnis; install it from Plugins > Discover."));
+    client.ai_says(&reply_only("I found Furni price; install it from Plugins > Discover."));
     assert_eq!(client.plugin().turns.len(), 1);
     assert_eq!(
         client.plugin().answer,
-        "I found Precio de furnis; install it from Plugins > Discover."
+        "I found Furni price; install it from Plugins > Discover."
     );
 }
 
