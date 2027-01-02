@@ -879,10 +879,8 @@ impl Agent {
                     }
                 }
             }
-        } else if worried {
-            if ((tick / 320) % 2) == 0 {
-                draw.circle((40, 7), 3).color(Color::RED);
-            }
+        } else if worried && ((tick / 320) % 2) == 0 {
+            draw.circle((40, 7), 3).color(Color::RED);
         }
     }
 }

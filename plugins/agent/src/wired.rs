@@ -9,8 +9,10 @@ const MOST_ITEMS: usize = 20;
 const NO_VARIABLE: &str = "n";
 const FURNI_SOURCES: [i32; 8] = [0, 100, 101, 110, 200, 201, 900, 901];
 const USER_SOURCES: [i32; 8] = [0, 10, 11, 100, 101, 200, 201, 900];
-const NOTIFICATION_STYLES: [i32; 20] =
-    [34, 200, 201, 202, 210, 211, 212, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 250, 251, 252];
+const NOTIFICATION_STYLES: [i32; 20] = [
+    34, 200, 201, 202, 210, 211, 212, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 250, 251,
+    252,
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
@@ -35,7 +37,10 @@ impl Family {
             ("wf_proto_cnd_", Family::Condition),
             ("wf_ltdproto_act_", Family::Effect),
         ];
-        PREFIXES.iter().find(|(prefix, _)| code.starts_with(prefix)).map(|(_, family)| *family)
+        PREFIXES
+            .iter()
+            .find(|(prefix, _)| code.starts_with(prefix))
+            .map(|(_, family)| *family)
     }
 }
 
@@ -80,7 +85,14 @@ impl Wired {
     }
 
     fn lists(&self) -> [&Vec<Box>; 6] {
-        [&self.conditions, &self.effects, &self.triggers, &self.addons, &self.selectors, &self.variables]
+        [
+            &self.conditions,
+            &self.effects,
+            &self.triggers,
+            &self.addons,
+            &self.selectors,
+            &self.variables,
+        ]
     }
 
     pub fn boxes(&self) -> usize {
@@ -88,19 +100,33 @@ impl Wired {
     }
 
     pub fn prune(&self, pieces: &[Piece]) -> Wired {
-        let keys: BTreeMap<&str, &str> = pieces.iter().filter_map(|piece| Some((piece.key.as_deref()?, piece.code.as_str()))).collect();
-        let original_ids: BTreeSet<String> = self.variables.iter().filter_map(|entry| entry.variable_id.clone()).collect();
+        let keys: BTreeMap<&str, &str> = pieces
+            .iter()
+            .filter_map(|piece| Some((piece.key.as_deref()?, piece.code.as_str())))
+            .collect();
+        let original_ids: BTreeSet<String> = self
+            .variables
+            .iter()
+            .filter_map(|entry| entry.variable_id.clone())
+            .collect();
         let variables: Vec<Box> = self
             .variables
             .iter()
             .filter(|entry| {
                 keys.get(entry.piece.as_str()) == Some(&entry.class.as_str())
-                    && self.variables_map.get(&entry.config).is_some_and(|id| entry.variable_id.as_deref() == Some(id.as_str()))
+                    && self
+                        .variables_map
+                        .get(&entry.config)
+                        .is_some_and(|id| entry.variable_id.as_deref() == Some(id.as_str()))
             })
             .cloned()
             .collect();
-        let kept_ids: BTreeSet<String> = variables.iter().filter_map(|entry| entry.variable_id.clone()).collect();
-        let kept_names: BTreeSet<String> = variables.iter().map(|entry| entry.config.clone()).collect();
+        let kept_ids: BTreeSet<String> = variables
+            .iter()
+            .filter_map(|entry| entry.variable_id.clone())
+            .collect();
+        let kept_names: BTreeSet<String> =
+            variables.iter().map(|entry| entry.config.clone()).collect();
         let mut map: BTreeMap<String, String> = self
             .variables_map
             .iter()
@@ -115,17 +141,54 @@ impl Wired {
         let values: BTreeSet<String> = map.values().cloned().collect();
         let keep = |entry: &Box| {
             keys.get(entry.piece.as_str()) == Some(&entry.class.as_str())
-                && entry.items.iter().all(|item| keys.contains_key(item.as_str()))
-                && entry.second_items.iter().all(|item| keys.contains_key(item.as_str()))
-                && entry.variable_ids.iter().all(|id| is_fixed_variable(id) || values.contains(id))
-                && entry.variable_id.as_ref().is_none_or(|id| values.contains(id))
+                && entry
+                    .items
+                    .iter()
+                    .all(|item| keys.contains_key(item.as_str()))
+                && entry
+                    .second_items
+                    .iter()
+                    .all(|item| keys.contains_key(item.as_str()))
+                && entry
+                    .variable_ids
+                    .iter()
+                    .all(|id| is_fixed_variable(id) || values.contains(id))
+                && entry
+                    .variable_id
+                    .as_ref()
+                    .is_none_or(|id| values.contains(id))
         };
         let mut next = Wired {
-            conditions: self.conditions.iter().filter(|entry| keep(entry)).cloned().collect(),
-            effects: self.effects.iter().filter(|entry| keep(entry)).cloned().collect(),
-            triggers: self.triggers.iter().filter(|entry| keep(entry)).cloned().collect(),
-            addons: self.addons.iter().filter(|entry| keep(entry)).cloned().collect(),
-            selectors: self.selectors.iter().filter(|entry| keep(entry)).cloned().collect(),
+            conditions: self
+                .conditions
+                .iter()
+                .filter(|entry| keep(entry))
+                .cloned()
+                .collect(),
+            effects: self
+                .effects
+                .iter()
+                .filter(|entry| keep(entry))
+                .cloned()
+                .collect(),
+            triggers: self
+                .triggers
+                .iter()
+                .filter(|entry| keep(entry))
+                .cloned()
+                .collect(),
+            addons: self
+                .addons
+                .iter()
+                .filter(|entry| keep(entry))
+                .cloned()
+                .collect(),
+            selectors: self
+                .selectors
+                .iter()
+                .filter(|entry| keep(entry))
+                .cloned()
+                .collect(),
             variables,
             variables_map: BTreeMap::new(),
         };
@@ -133,7 +196,13 @@ impl Wired {
             .lists()
             .iter()
             .flat_map(|list| list.iter())
-            .flat_map(|entry| entry.variable_ids.iter().cloned().chain(entry.variable_id.iter().cloned()))
+            .flat_map(|entry| {
+                entry
+                    .variable_ids
+                    .iter()
+                    .cloned()
+                    .chain(entry.variable_id.iter().cloned())
+            })
             .collect();
         map.retain(|name, id| kept_names.contains(name) || used.contains(id));
         next.variables_map = map;
@@ -213,7 +282,18 @@ const fn spec(
     delay: bool,
     quantifier: bool,
 ) -> Spec {
-    Spec { family, options, config, items, variables, furni_sources, user_sources, delay, quantifier, selector_options: false }
+    Spec {
+        family,
+        options,
+        config,
+        items,
+        variables,
+        furni_sources,
+        user_sources,
+        delay,
+        quantifier,
+        selector_options: false,
+    }
 }
 
 const fn selector(options: &'static [usize], items: ItemsRule) -> Spec {
@@ -239,14 +319,38 @@ fn class_spec(code: &str) -> Option<Spec> {
         "wf_trg_click_furni" => spec(Trigger, &[0], Empty, Required, 0, true, false, false, false),
         "wf_trg_click_tile" => spec(Trigger, &[0], Empty, Required, 0, true, false, false, false),
         "wf_trg_click_user" => spec(Trigger, &[2], Empty, None, 0, false, false, false, false),
-        "wf_trg_enter_room" | "wf_trg_leave_room" => spec(Trigger, &[0], Empty, None, 0, false, false, false, false),
-        "wf_trg_says_something" => spec(Trigger, &[3], Text(1000), None, 0, false, false, false, false),
+        "wf_trg_enter_room" | "wf_trg_leave_room" => {
+            spec(Trigger, &[0], Empty, None, 0, false, false, false, false)
+        }
+        "wf_trg_says_something" => spec(
+            Trigger,
+            &[3],
+            Text(1000),
+            None,
+            0,
+            false,
+            false,
+            false,
+            false,
+        ),
         "wf_trg_periodically" => spec(Trigger, &[1], Empty, None, 0, false, false, false, false),
         "wf_trg_stuff_state" => spec(Trigger, &[1], Empty, Required, 0, true, false, false, false),
         "wf_trg_recv_signal" => spec(Trigger, &[0], Empty, Required, 0, true, false, false, false),
         "wf_cnd_actor_in_team" => spec(Condition, &[1], Empty, None, 0, false, true, false, true),
-        "wf_cnd_stuff_is" => spec(Condition, &[0], Empty, Required, 0, true, false, false, true),
-        "wf_cnd_has_var" | "wf_cnd_neg_has_var" => spec(Condition, &[1], Empty, None, 1, true, true, false, true),
+        "wf_cnd_stuff_is" => spec(
+            Condition,
+            &[0],
+            Empty,
+            Required,
+            0,
+            true,
+            false,
+            false,
+            true,
+        ),
+        "wf_cnd_has_var" | "wf_cnd_neg_has_var" => {
+            spec(Condition, &[1], Empty, None, 1, true, true, false, true)
+        }
         "wf_cnd_var_val_match" => spec(Condition, &[7], Empty, None, 2, true, true, false, true),
         "wf_cnd_slc_quantity" => spec(Condition, &[3], Empty, None, 0, true, true, false, true),
         "wf_cnd_actor_dir" => spec(Condition, &[1], Empty, None, 0, false, true, false, true),
@@ -262,7 +366,9 @@ fn class_spec(code: &str) -> Option<Spec> {
         "wf_act_give_var" => spec(Effect, &[7], Empty, None, 2, true, true, true, false),
         "wf_act_freeze" => spec(Effect, &[2], Empty, None, 0, false, true, true, false),
         "wf_act_reset_timers" => spec(Effect, &[0], Empty, None, 0, false, false, true, false),
-        "wf_xtra_exec_in_order" | "wf_xtra_unseen" => spec(Addon, &[0], Empty, None, 0, false, false, false, false),
+        "wf_xtra_exec_in_order" | "wf_xtra_unseen" => {
+            spec(Addon, &[0], Empty, None, 0, false, false, false, false)
+        }
         "wf_var_room" => spec(Variable, &[1], Name, None, 0, false, false, false, false),
         "wf_var_user" => spec(Variable, &[2], Name, None, 0, false, false, false, false),
         "wf_var_furni" => spec(Variable, &[2], Name, None, 0, false, false, false, false),
@@ -283,7 +389,10 @@ fn in_list(value: i32, list: &[i32]) -> bool {
 fn options_valid(code: &str, options: &[i32]) -> bool {
     let at = |index: usize| options.get(index).copied();
     match code {
-        "wf_trg_click_user" => at(0).is_some_and(|value| (0..=1).contains(&value)) && at(1).is_some_and(|value| (0..=1).contains(&value)),
+        "wf_trg_click_user" => {
+            at(0).is_some_and(|value| (0..=1).contains(&value))
+                && at(1).is_some_and(|value| (0..=1).contains(&value))
+        }
         "wf_trg_says_something" => {
             at(0).is_some_and(|value| (0..=1).contains(&value))
                 && at(1).is_some_and(|value| (0..=2).contains(&value))
@@ -292,7 +401,9 @@ fn options_valid(code: &str, options: &[i32]) -> bool {
         "wf_trg_periodically" => at(0).is_some_and(|value| (1..=120).contains(&value)),
         "wf_trg_stuff_state" => at(0).is_some_and(|value| (0..=1).contains(&value)),
         "wf_cnd_actor_in_team" => at(0).is_some_and(|value| (1..=4).contains(&value)),
-        "wf_cnd_has_var" | "wf_cnd_neg_has_var" => at(0).is_some_and(|value| matches!(value, -20 | -10 | 0 | 1)),
+        "wf_cnd_has_var" | "wf_cnd_neg_has_var" => {
+            at(0).is_some_and(|value| matches!(value, -20 | -10 | 0 | 1))
+        }
         "wf_cnd_var_val_match" => {
             at(0).is_some_and(|value| matches!(value, -20 | -10 | 0 | 1))
                 && at(1).is_some_and(|value| (0..=5).contains(&value))
@@ -310,19 +421,23 @@ fn options_valid(code: &str, options: &[i32]) -> bool {
         "wf_cnd_time_more_than" => at(0).is_some_and(|value| (1..=1200).contains(&value)),
         "wf_act_toggle_state" => at(0).is_some_and(|value| matches!(value, 0 | 1)),
         "wf_act_move_rotate" => {
-            at(0).is_some_and(|value| (0..=11).contains(&value)) && at(1).is_some_and(|value| (0..=3).contains(&value))
+            at(0).is_some_and(|value| (0..=11).contains(&value))
+                && at(1).is_some_and(|value| (0..=3).contains(&value))
         }
         "wf_act_show_message" => {
             at(0).is_some_and(|value| matches!(value, 0 | 1))
                 && at(1).is_some_and(|value| in_list(value, &NOTIFICATION_STYLES))
-                && at(2).is_some_and(|value| matches!(value, -1 | 0 | 1 | 2))
+                && at(2).is_some_and(|value| matches!(value, -1..=2))
         }
         "wf_act_give_score" => {
-            at(0).is_some_and(|value| value != 0 && (-1000..=1000).contains(&value)) && at(1).is_some_and(|value| (0..=10).contains(&value))
+            at(0).is_some_and(|value| value != 0 && (-1000..=1000).contains(&value))
+                && at(1).is_some_and(|value| (0..=10).contains(&value))
         }
         "wf_act_change_var_val" => {
             at(0).is_some_and(|value| matches!(value, -20 | -10 | 0 | 1))
-                && at(1).is_some_and(|value| (0..=6).contains(&value) || matches!(value, 40 | 41 | 50 | 60 | 100..=105 | 110))
+                && at(1).is_some_and(|value| {
+                    (0..=6).contains(&value) || matches!(value, 40 | 41 | 50 | 60 | 100..=105 | 110)
+                })
                 && at(2).is_some_and(|value| matches!(value, 0 | 1))
                 && at(3).is_some_and(|value| matches!(value, -1 | 0))
                 && at(5).is_some_and(|value| matches!(value, -20 | -10 | 0 | 1))
@@ -337,13 +452,18 @@ fn options_valid(code: &str, options: &[i32]) -> bool {
                 && at(5).is_some_and(|value| matches!(value, -20 | -10 | 0 | 1))
                 && at(6).is_some_and(|value| matches!(value, 0 | 1))
         }
-        "wf_act_freeze" => at(0).is_some_and(|value| (0..=4).contains(&value)) && at(1).is_some_and(|value| (0..=1).contains(&value)),
+        "wf_act_freeze" => {
+            at(0).is_some_and(|value| (0..=4).contains(&value))
+                && at(1).is_some_and(|value| (0..=1).contains(&value))
+        }
         "wf_var_room" => at(0).is_some_and(|value| matches!(value, 1 | 10 | 11)),
         "wf_var_user" => {
-            at(0).is_some_and(|value| matches!(value, 0 | 10 | 11)) && at(1).is_some_and(|value| matches!(value, 0 | 1))
+            at(0).is_some_and(|value| matches!(value, 0 | 10 | 11))
+                && at(1).is_some_and(|value| matches!(value, 0 | 1))
         }
         "wf_var_furni" => {
-            at(0).is_some_and(|value| matches!(value, 0 | 1)) && at(1).is_some_and(|value| matches!(value, 1 | 10))
+            at(0).is_some_and(|value| matches!(value, 0 | 1))
+                && at(1).is_some_and(|value| matches!(value, 1 | 10))
         }
         "wf_var_context" => at(0).is_some_and(|value| matches!(value, 0 | 1)),
         _ => true,
@@ -353,9 +473,17 @@ fn options_valid(code: &str, options: &[i32]) -> bool {
 fn target_defaults(code: &str, options: &[i32]) -> (Vec<i32>, Vec<i32>) {
     let option = |index: usize| options.get(index).copied().unwrap_or(0);
     match code {
-        "wf_trg_click_furni" | "wf_trg_click_tile" | "wf_trg_stuff_state" | "wf_trg_recv_signal" | "wf_cnd_stuff_is" | "wf_slc_furni_picks"
-        | "wf_act_toggle_state" | "wf_act_move_rotate" => (vec![100], Vec::new()),
-        "wf_act_show_message" | "wf_act_give_score" | "wf_act_freeze" | "wf_cnd_actor_in_team" => (Vec::new(), vec![0]),
+        "wf_trg_click_furni"
+        | "wf_trg_click_tile"
+        | "wf_trg_stuff_state"
+        | "wf_trg_recv_signal"
+        | "wf_cnd_stuff_is"
+        | "wf_slc_furni_picks"
+        | "wf_act_toggle_state"
+        | "wf_act_move_rotate" => (vec![100], Vec::new()),
+        "wf_act_show_message" | "wf_act_give_score" | "wf_act_freeze" | "wf_cnd_actor_in_team" => {
+            (Vec::new(), vec![0])
+        }
         "wf_cnd_has_var" | "wf_cnd_neg_has_var" => match option(0) {
             0 => (vec![0], Vec::new()),
             1 => (Vec::new(), vec![0]),
@@ -395,7 +523,11 @@ fn normalize_config(rule: ConfigRule, config: &str) -> Option<String> {
     }
 }
 
-fn check_variables(code: &str, variable_ids: &mut [String], map: &BTreeMap<String, String>) -> bool {
+fn check_variables(
+    code: &str,
+    variable_ids: &mut [String],
+    map: &BTreeMap<String, String>,
+) -> bool {
     let lookup = |raw: &str| -> Option<String> {
         let id = raw.trim();
         if id.is_empty() {
@@ -417,15 +549,22 @@ fn check_variables(code: &str, variable_ids: &mut [String], map: &BTreeMap<Strin
     }
     let real = |id: &String| !is_fixed_variable(id);
     match code {
-        "wf_cnd_has_var" | "wf_cnd_neg_has_var" | "wf_act_remove_var" => variable_ids.len() == 1 && real(&variable_ids[0]),
-        "wf_cnd_var_val_match" | "wf_act_change_var_val" | "wf_act_give_var" => variable_ids.len() == 2 && real(&variable_ids[0]),
+        "wf_cnd_has_var" | "wf_cnd_neg_has_var" | "wf_act_remove_var" => {
+            variable_ids.len() == 1 && real(&variable_ids[0])
+        }
+        "wf_cnd_var_val_match" | "wf_act_change_var_val" | "wf_act_give_var" => {
+            variable_ids.len() == 2 && real(&variable_ids[0])
+        }
         _ => variable_ids.is_empty(),
     }
 }
 
 pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
     let mut dropped = 0usize;
-    let keys: BTreeMap<&str, &Piece> = pieces.iter().filter_map(|piece| Some((piece.key.as_deref()?, piece))).collect();
+    let keys: BTreeMap<&str, &Piece> = pieces
+        .iter()
+        .filter_map(|piece| Some((piece.key.as_deref()?, piece)))
+        .collect();
     let mut map: BTreeMap<String, String> = input
         .variables_map
         .iter()
@@ -442,7 +581,10 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         let Some(spec) = class_spec(&piece.code) else {
             continue;
         };
-        if spec.family != Family::Variable || entry.config.trim().is_empty() || entry.config.trim().chars().count() > 40 {
+        if spec.family != Family::Variable
+            || entry.config.trim().is_empty()
+            || entry.config.trim().chars().count() > 40
+        {
             continue;
         }
         let name = entry.config.trim().to_owned();
@@ -456,11 +598,18 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         ids.insert(id.clone());
         map.insert(name, id);
     }
-    let mut wired = Wired { variables_map: map.clone(), ..Wired::default() };
+    let mut wired = Wired {
+        variables_map: map.clone(),
+        ..Wired::default()
+    };
     let mut used_pieces: BTreeSet<String> = BTreeSet::new();
     let mut declared: BTreeSet<String> = BTreeSet::new();
     let mut total = 0usize;
-    let mut accept = |family: Family, entry: &BoxInput, wired: &mut Wired, used: &mut BTreeSet<String>| -> bool {
+    let mut accept = |family: Family,
+                      entry: &BoxInput,
+                      wired: &mut Wired,
+                      used: &mut BTreeSet<String>|
+     -> bool {
         let piece_key = entry.r#box.trim();
         let Some(piece) = keys.get(piece_key).copied() else {
             return false;
@@ -469,7 +618,10 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         let Some(spec) = class_spec(code) else {
             return false;
         };
-        if spec.family != family || Family::of_code(code) != Some(family) || !used.insert(piece_key.to_owned()) {
+        if spec.family != family
+            || Family::of_code(code) != Some(family)
+            || !used.insert(piece_key.to_owned())
+        {
             return false;
         }
         if !spec.options.contains(&entry.options.len()) || !options_valid(code, &entry.options) {
@@ -481,7 +633,9 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         if entry.second_items.len() > MOST_ITEMS {
             return false;
         }
-        if entry.items.len() > MOST_ITEMS || (spec.items == ItemsRule::None && !entry.items.is_empty()) {
+        if entry.items.len() > MOST_ITEMS
+            || (spec.items == ItemsRule::None && !entry.items.is_empty())
+        {
             return false;
         }
         if spec.items == ItemsRule::Required && entry.items.is_empty() {
@@ -490,7 +644,11 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         if !entry.second_items.is_empty() {
             return false;
         }
-        let items: Vec<String> = entry.items.iter().map(|item| item.trim().to_owned()).collect();
+        let items: Vec<String> = entry
+            .items
+            .iter()
+            .map(|item| item.trim().to_owned())
+            .collect();
         if items.iter().any(|item| !keys.contains_key(item.as_str())) {
             return false;
         }
@@ -500,10 +658,18 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         if !spec.user_sources && !entry.user_sources.is_empty() {
             return false;
         }
-        if entry.furni_sources.iter().any(|source| !FURNI_SOURCES.contains(source)) {
+        if entry
+            .furni_sources
+            .iter()
+            .any(|source| !FURNI_SOURCES.contains(source))
+        {
             return false;
         }
-        if entry.user_sources.iter().any(|source| !USER_SOURCES.contains(source)) {
+        if entry
+            .user_sources
+            .iter()
+            .any(|source| !USER_SOURCES.contains(source))
+        {
             return false;
         }
         let mut variable_ids = entry.variable_ids.clone();
@@ -515,7 +681,9 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
                 return false;
             }
             let expects_variable = match code {
-                "wf_cnd_var_val_match" | "wf_act_change_var_val" => entry.options.get(2).copied().unwrap_or(0) != 0,
+                "wf_cnd_var_val_match" | "wf_act_change_var_val" => {
+                    entry.options.get(2).copied().unwrap_or(0) != 0
+                }
                 "wf_act_give_var" => entry.options.get(4).copied().unwrap_or(0) != 0,
                 _ => false,
             };
@@ -548,7 +716,10 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
             None
         };
         let (filter, inverse) = if spec.selector_options {
-            (Some(entry.filter.unwrap_or(false)), Some(entry.inverse.unwrap_or(false)))
+            (
+                Some(entry.filter.unwrap_or(false)),
+                Some(entry.inverse.unwrap_or(false)),
+            )
         } else {
             if entry.filter.is_some() || entry.inverse.is_some() {
                 return false;
@@ -556,8 +727,16 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
             (None, None)
         };
         let (default_furni, default_users) = target_defaults(code, &entry.options);
-        let furni_sources = if entry.furni_sources.is_empty() { default_furni } else { entry.furni_sources.clone() };
-        let user_sources = if entry.user_sources.is_empty() { default_users } else { entry.user_sources.clone() };
+        let furni_sources = if entry.furni_sources.is_empty() {
+            default_furni
+        } else {
+            entry.furni_sources.clone()
+        };
+        let user_sources = if entry.user_sources.is_empty() {
+            default_users
+        } else {
+            entry.user_sources.clone()
+        };
         let variable_id = if family == Family::Variable {
             let Some(id) = map.get(&config) else {
                 return false;
@@ -624,7 +803,13 @@ pub fn parse(input: &Input, pieces: &[Piece]) -> (Wired, usize) {
         .lists()
         .iter()
         .flat_map(|list| list.iter())
-        .flat_map(|entry| entry.variable_ids.iter().cloned().chain(entry.variable_id.iter().cloned()))
+        .flat_map(|entry| {
+            entry
+                .variable_ids
+                .iter()
+                .cloned()
+                .chain(entry.variable_id.iter().cloned())
+        })
         .collect();
     wired.variables_map.retain(|_, id| referenced.contains(id));
     (wired, dropped)
@@ -678,7 +863,11 @@ pub fn export_json(pieces: &[Piece], wired: &Wired) -> Option<String> {
             .iter()
             .filter_map(|entry| {
                 let wired_id = *ids.get(entry.piece.as_str())?;
-                let resolve = |keys: &[String]| keys.iter().filter_map(|key| ids.get(key.as_str()).copied()).collect::<Vec<_>>();
+                let resolve = |keys: &[String]| {
+                    keys.iter()
+                        .filter_map(|key| ids.get(key.as_str()).copied())
+                        .collect::<Vec<_>>()
+                };
                 Some(BoxOut {
                     wired_id,
                     options: entry.options.clone(),
@@ -709,22 +898,30 @@ pub fn export_json(pieces: &[Piece], wired: &Wired) -> Option<String> {
     serde_json::to_string(&out).ok()
 }
 
-
 pub const SUPPORTED: [(&str, &str); 35] = [
     ("wf_trg_click_furni", "Wired Trigger: User Clicks Furni"),
     ("wf_trg_click_tile", "Wired Trigger: User Clicks Tile"),
     ("wf_trg_click_user", "Wired Trigger: User Clicks User"),
     ("wf_trg_enter_room", "Wired Trigger: User Enters Room"),
     ("wf_trg_leave_room", "Wired Trigger: User Leaves Room"),
-    ("wf_trg_says_something", "Wired Trigger: User Says Something"),
+    (
+        "wf_trg_says_something",
+        "Wired Trigger: User Says Something",
+    ),
     ("wf_trg_periodically", "Wired Trigger: Repeats Effect"),
     ("wf_trg_stuff_state", "Wired Trigger: Furni State Changed"),
     ("wf_trg_recv_signal", "Wired Trigger: Receive Signal"),
     ("wf_cnd_actor_in_team", "Wired Condition: User is in Team"),
     ("wf_cnd_stuff_is", "Wired Condition: Furni Matches"),
     ("wf_cnd_has_var", "Wired Condition: Has Variable"),
-    ("wf_cnd_neg_has_var", "Wired Condition: Negative Has Variable"),
-    ("wf_cnd_var_val_match", "Wired Condition: Variable Value Matches"),
+    (
+        "wf_cnd_neg_has_var",
+        "Wired Condition: Negative Has Variable",
+    ),
+    (
+        "wf_cnd_var_val_match",
+        "Wired Condition: Variable Value Matches",
+    ),
     ("wf_cnd_slc_quantity", "Wired Condition: Selection Amount"),
     ("wf_cnd_actor_dir", "Wired Condition: User Direction"),
     ("wf_cnd_time_more_than", "Wired Condition: Time More Than"),
@@ -735,7 +932,10 @@ pub const SUPPORTED: [(&str, &str); 35] = [
     ("wf_act_move_rotate", "Wired Effect: Move and Rotate Furni"),
     ("wf_act_show_message", "Wired Effect: Show Message"),
     ("wf_act_give_score", "Wired Effect: Give Score"),
-    ("wf_act_change_var_val", "Wired Effect: Change Variable Value"),
+    (
+        "wf_act_change_var_val",
+        "Wired Effect: Change Variable Value",
+    ),
     ("wf_act_remove_var", "Wired Effect: Remove Variable"),
     ("wf_act_give_var", "Wired Effect: Give Variable"),
     ("wf_act_freeze", "Wired Effect: Freeze User"),
@@ -749,5 +949,8 @@ pub const SUPPORTED: [(&str, &str); 35] = [
 ];
 
 pub fn label(code: &str) -> Option<&'static str> {
-    SUPPORTED.iter().find(|(known, _)| *known == code).map(|(_, name)| *name)
+    SUPPORTED
+        .iter()
+        .find(|(known, _)| *known == code)
+        .map(|(_, name)| *name)
 }
