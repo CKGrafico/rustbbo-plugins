@@ -25,7 +25,8 @@ pub enum Family {
 }
 
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Box {
     pub piece: String,
     pub class: String,
@@ -43,7 +44,8 @@ pub struct Box {
     pub variable_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Wired {
     pub conditions: Vec<Box>,
     pub effects: Vec<Box>,

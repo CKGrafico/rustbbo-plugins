@@ -154,6 +154,24 @@ fn the_chat_follows_the_conversation_until_it_is_cleared() {
 }
 
 #[test]
+fn returning_to_a_chat_shows_its_blueprints_again() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "A cosy corner");
+    window.click("Send");
+    client.ai_says(&response("A cosy corner", &[("sofa_blue", 2, 3, 4)]));
+    assert_eq!(client.plugin().pieces.len(), 1);
+    assert!(client.plugin().ghosts);
+    client.open(Agent::PANEL).click("New chat");
+    assert!(client.plugin().pieces.is_empty());
+    assert!(!client.plugin().ghosts);
+    client.open(Agent::PANEL).click("A cosy corner");
+    assert_eq!(client.plugin().pieces.len(), 1);
+    assert_eq!(client.plugin().pieces[0].x, 2);
+    assert!(client.plugin().ghosts);
+}
+
+#[test]
 fn the_conversation_is_trimmed_and_keeps_the_latest_turns() {
     let mut client = room_with_furniture();
     for round in 0..8 {

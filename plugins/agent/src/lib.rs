@@ -119,12 +119,28 @@ struct Turn {
     reply: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 struct Chat {
     id: i64,
     title: String,
     turns: Vec<Turn>,
     history: Vec<Message>,
+    #[serde(default)]
+    pieces: Vec<Piece>,
+    #[serde(default)]
+    wired: Wired,
+    #[serde(default)]
+    floor: Option<FloorProposal>,
+    #[serde(default)]
+    saved: String,
+    #[serde(default)]
+    dropped: usize,
+    #[serde(default)]
+    missing: Vec<(String, i32)>,
+    #[serde(default)]
+    door_blocked: bool,
+    #[serde(default)]
+    wired_dropped: usize,
 }
 
 #[plugin]
@@ -333,8 +349,7 @@ impl Agent {
             Chat {
                 id,
                 title,
-                turns: Vec::new(),
-                history: Vec::new(),
+                ..Default::default()
             },
         );
         self.chat_id = id;
@@ -347,6 +362,14 @@ impl Agent {
         if let Some(chat) = self.chats.iter_mut().find(|chat| chat.id == self.chat_id) {
             chat.turns = self.turns.clone();
             chat.history = self.history.clone();
+            chat.pieces = self.pieces.clone();
+            chat.wired = self.wired.clone();
+            chat.floor = self.floor.clone();
+            chat.saved = self.saved.clone();
+            chat.dropped = self.dropped;
+            chat.missing = self.missing.clone();
+            chat.door_blocked = self.door_blocked;
+            chat.wired_dropped = self.wired_dropped;
         }
         Storage.save(CHATS_FILE, &self.chats);
     }
@@ -363,11 +386,25 @@ impl Agent {
         self.active_talk = format!("agent-{}", chat.id);
         self.turns = chat.turns;
         self.history = chat.history;
+        self.pieces = chat.pieces;
+        self.wired = chat.wired;
+        self.floor = chat.floor;
+        self.floor_previewed = false;
+        self.saved = chat.saved;
+        self.dropped = chat.dropped;
+        self.missing = chat.missing;
+        self.door_blocked = chat.door_blocked;
+        self.wired_dropped = chat.wired_dropped;
         self.answer = self
             .turns
             .last()
             .map(|turn| turn.reply.clone())
             .unwrap_or_default();
+        if self.show_ghosts && !self.pieces.is_empty() {
+            self.show();
+        } else {
+            self.hide();
+        }
     }
 
     fn delete_chat(&mut self, id: i64) {

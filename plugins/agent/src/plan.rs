@@ -20,7 +20,8 @@ pub struct Piece {
     pub state: i32,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct FloorProposal {
     pub rows: Vec<Vec<Option<u8>>>,
     pub door: Option<(i32, i32)>,
