@@ -1,6 +1,6 @@
 # Agent
 
-Designs your room with AI in a chat, shows the plan as blue blueprints in the room and copies it as a preset for **Ezbuilder** or **Presets**. It also plans wired logic, edits the room floor, answers marketplace price questions, and points you to the right command of the other installed plugins.
+Designs your room with AI in a chat, shows the plan as blueprints in the room and copies it as a preset for **Ezbuilder** or **Presets**. It also plans wired logic, edits the room floor, answers marketplace price questions, and uses shared tools from the other installed plugins when the player allows it.
 
 Made by CKGrafico. Needs Rustbbo with the plugins API and the `ai`, `inventory`, `clipboard`, `shop` and `floor` permissions. The AI connection and the keys live in Rustbbo: the player connects the service in AI for plugins and Agent never sees a key.
 
@@ -17,8 +17,8 @@ Made by CKGrafico. Needs Rustbbo with the plugins API and the `ai`, `inventory`,
 9. **Floor**: ask for a raised platform, a pool or a new shape and Agent shows a preview card; you open the floor editor, preview and save it with buttons in the chat.
 10. **Marketplace and shop**: ask how much a furni is worth, or point at one in the room with the pointer, and Agent shows average, lowest, offers and recent sales as a card. Ask where to buy it and an **Open in shop** button opens its shop page. Ask how much your room is worth and Agent prices the room furniture and shows the estimated total with a table.
 11. **Other plugins**: other plugins can share tools with `#[tool(shared)]`. Agent uses them directly when they are offered to its talk; the player accepts each pair of plugins and the tool runs in the owner plugin with its permissions.
-12. The plan is shown in the chat and as **blue blueprint furniture in the room**, only for you: you see it before building it. The bot skips/blinks while idle and shows little dots while thinking.
-8. **Copy preset** copies a G-Presets JSON (with heights in `z`). Asking to save it (for example "save it as bar.json") writes `bar.json` in this plugin's folder (`agent.data`). Use **Ezbuilder -> Library -> From clipboard** and paste it, or leave the file in `presets.data` and restart for **Presets**.
+12. The plan is shown in the chat and as **blueprint furniture in the room**, only for you: you see it before building it. The bot skips/blinks while idle and shows little dots while thinking.
+13. **Copy preset** copies a G-Presets JSON (with heights in `z`). Asking to save it (for example "save it as bar.json") writes `bar.json` in this plugin's folder (`agent.data`). Use **Ezbuilder -> Library -> From clipboard** and paste it, or leave the file in `presets.data` and restart for **Presets**.
 
 Agent never moves, uses, places or picks up anything, and never speaks, walks or trades. The builders do that, with their own checks and your rights.
 
@@ -29,6 +29,7 @@ Agent never moves, uses, places or picks up anything, and never speaks, walks or
 - **Bot shape**: Circle, Squircle, Pebble or Hexagon (like the botijo editor). Default Circle.
 - **Bot colour**: Mint, Sky, Cobalt, Lilac, Bubblegum, Cherry, Honey or Lime, with a soft gradient. Default Mint.
 - **Show as blueprints**: shows or hides the proposed furniture in the room.
+- **Prompt**: the extra instructions you want Agent to follow in every chat.
 
 The bot is drawn in code (no image assets): it floats, blinks and looks around; while thinking it cycles through four loading animations (bouncing dots, orbit spinner, pulse ring, scanning look with orbiting dots), celebrates with a hop and happy eyes when an answer arrives, and shows a red pulse when something fails.
 
