@@ -282,6 +282,29 @@ fn a_preset_requested_as_a_file_is_saved_in_the_plugin_folder() {
 }
 
 #[test]
+fn wired_reference_finds_classes_by_purpose_and_code() {
+    let by_code = wired::reference("wf_act_adjust_clock");
+    assert!(by_code.contains("wf_act_adjust_clock"), "{by_code}");
+    let by_purpose = wired::reference("freeze");
+    assert!(by_purpose.contains("wf_act_freeze") && by_purpose.contains("wf_act_unfreeze"), "{by_purpose}");
+}
+
+#[test]
+fn a_stopped_or_failed_request_gives_the_message_back() {
+    let mut client = room_with_furniture();
+    let mut window = client.open(Agent::PANEL);
+    window.write("Describe the room you want", "A cosy corner");
+    window.click("Send");
+    assert!(client.plugin().asking);
+    client.ai_fails("It was stopped");
+    assert!(!client.plugin().asking);
+    assert_eq!(client.plugin().prompt, "A cosy corner");
+    assert!(client.plugin().asked.is_empty());
+    client.open(Agent::PANEL).click("Send");
+    assert!(client.plugin().asking);
+}
+
+#[test]
 fn agent_searches_the_plugin_shop_for_plugins_it_does_not_have() {
     let mut client = room_with_furniture();
     client.shop_has(PluginOffer {

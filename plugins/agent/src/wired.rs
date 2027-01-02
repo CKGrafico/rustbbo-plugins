@@ -923,3 +923,25 @@ pub fn label(code: &str) -> Option<&'static str> {
         .find(|(known, _)| *known == code)
         .map(|(_, name)| *name)
 }
+
+const CATALOG_MD: &str = include_str!("wired_catalog.md");
+
+pub fn reference(words: &str) -> String {
+    let query = words.trim().to_lowercase();
+    let terms: Vec<&str> = query.split_whitespace().filter(|term| !term.is_empty()).collect();
+    let mut found = Vec::new();
+    for line in CATALOG_MD.lines().filter(|line| line.starts_with("- `")) {
+        let lower = line.to_lowercase();
+        if terms.iter().all(|term| lower.contains(term)) {
+            found.push(line);
+            if found.len() >= 16 {
+                break;
+            }
+        }
+    }
+    if found.is_empty() {
+        "No wired class matches. Search by purpose or class code: timer, button, message, score, variable, freeze, move, teleport.".to_owned()
+    } else {
+        found.join("\n")
+    }
+}

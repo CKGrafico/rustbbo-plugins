@@ -59,56 +59,9 @@ Sources:
 
 A selector produces a set; point the effect or condition at it with source 200. A signal carries its own users and furniture; read them with source 201. When omitted, the defaults listed below apply. `items` are piece keys, never numbers.
 
-## Common classes quick reference
+## Looking up classes
 
-The complete catalog of accepted classes is in the "Wired class catalog" section below. Any other wired class or invalid setting is dropped when the preset is built. Use the exact options layout given for each class. These notes cover the most common classes in more detail.
-
-Triggers:
-- `wf_trg_click_furni` — items: clicked furniture (required, 1-20); options []; config none; default furniSources [100].
-- `wf_trg_click_tile` — items: invisible click-tile furniture (required); options []; default furniSources [100].
-- `wf_trg_click_user` — options [block_menu 0|1, no_rotate 0|1]; no items.
-- `wf_trg_enter_room` — no options, no items.
-- `wf_trg_leave_room` — no options, no items.
-- `wf_trg_says_something` — options [hide_message 0|1, match 0 contains / 1 exact / 2 whole text, owner_only 0|1]; config: phrase (required).
-- `wf_trg_periodically` — options [interval in half-seconds 1-120] (2 = every 1 s).
-- `wf_trg_stuff_state` — options [0 any state change / 1 current state only]; items: furniture to watch (required); default furniSources [100].
-- `wf_trg_recv_signal` — options []; items: antenna furniture keys (required); default furniSources [100].
-
-Conditions (add `quantifier` 0 or 1; options check all targets or any):
-- `wf_cnd_actor_in_team` — options [team 1 red / 2 green / 3 blue / 4 yellow]; default userSources [0].
-- `wf_cnd_stuff_is` — options []; items: picked furniture to compare type with (required); default furniSources [100].
-- `wf_cnd_has_var` / `wf_cnd_neg_has_var` — options [target: 0 furniture / 1 user / -10 global / -20 context]; variableIds [variable]. Default source: 0 furniture -> furniSources [0]; 1 user -> userSources [0].
-- `wf_cnd_var_val_match` — options [target 0|1|-10|-20, comparison 0 < / 1 = / 2 > / 3 <= / 4 != / 5 >=, value_kind 0 literal / 1 variable, sign 0|-1, literal value, value_target 0|1|-10|-20, same_holder 0|1]; variableIds [variable, value variable or "n" for literal]. For a literal, use value_kind 0, sign 0, literal your number, value_target 0, same_holder 0, second variableId "n". Default source by target (0 -> furniSources [0], 1 -> userSources [0]).
-- `wf_cnd_slc_quantity` — options [users 0 furniture / 1 users, amount 0-100, compare 0 < / 1 = / 2 >]; default source is the selector (200) of the matching kind; put a selector in the same stack.
-- `wf_cnd_actor_dir` — options [direction bitmask 1-255: sum of 1<<d for directions 0=N..7=NW]; default userSources [0].
-- `wf_cnd_time_more_than` — options [half-seconds 1-1200].
-
-Selectors:
-- `wf_slc_furni_picks` — options []; items: picked furniture (required); optional filter/inverse; default furniSources [100]. Use source 200 in effects/conditions to target the picked furniture.
-- `wf_slc_furni_signal` / `wf_slc_users_signal` — options []; no items; selects what a received signal carries.
-
-Effects (delay in half-seconds, default 0):
-- `wf_act_toggle_state` — options [0 next state / 1 previous state]; items: furniture (optional); default furniSources [100].
-- `wf_act_move_rotate` — options [move, rotate]; move: 0 none, 1 random, 2 diagonal, 3 vertical, 4..11 absolute directions (move_0..move_7 ids 4,8,5,9,6,10,7,11); rotate: 0 none, 1 clockwise, 2 counterclockwise, 3 random; items: furniture (optional); default furniSources [100].
-- `wf_act_show_message` — options [visibility 0 user only (whisper) / 1 everyone, style 34 normal chat (notifications: 200-252), width -1 user preference / 0 wide / 1 normal / 2 thin]; config: message (required, max 200); default userSources [0].
-- `wf_act_give_score` — options [points -1000..1000 (negative subtracts), times 0 unlimited or 1-10]; default userSources [0].
-- `wf_act_change_var_val` — options [target 0|1|-10|-20, operation, value_kind 0 literal / 1 variable, sign 0|-1, literal value, value_target 0|1|-10|-20, same_holder 0|1]; variableIds [variable, value variable or "n" for literal]; operations: 0 assign, 1 add, 2 subtract, 3 multiply, 4 divide, 5 power, 6 modulo (advanced: 40 minimum, 41 maximum, 50 random up to, 60 absolute, 100 AND, 101 OR, 102 XOR, 103 NOT, 104 shift left, 105 shift right, 110 bit count). For a literal put "n" as second variableId and value_target 0. Default source by target (0 -> furniSources [0], 1 -> userSources [0]).
-- `wf_act_remove_var` — options [target 0|1|-10|-20]; variableIds [variable].
-- `wf_act_give_var` — options [target, sign 0|-1, literal value, overwrite 0|1, value_kind 0 literal / 1 variable, value_target, same_holder 0|1]; variableIds [variable, value variable or "n"]; gives a variable to furniture/users. Default source by target.
-- `wf_act_freeze` — options [effect 0-4, cancel_on_teleport 0|1]; default userSources [0].
-- `wf_act_reset_timers` — no options.
-
-Addons:
-- `wf_xtra_exec_in_order` — forces effects of the stack to run from lowest z to highest z.
-- `wf_xtra_unseen` — cyclic effect: runs one unplayed effect per execution.
-
-Variables (declare with a variable box; give it a non-empty config name, max 40 chars):
-- `wf_var_room` — options [availability 1 while room active / 10 permanent]; config: variable name. One value for the whole room.
-- `wf_var_user` — options [availability 0 while user in room / 10 or 11 permanent, has_value 0|1]; config: variable name.
-- `wf_var_furni` — options [has_value 0|1, availability 1 while room active / 10 permanent]; config: variable name.
-- `wf_var_context` — options [has_value 0|1]; config: variable name. Exists only during one execution.
-
-Declare every variable you use with one variable box. You may omit `variables_map`; write the variable name in `variableIds` and it is mapped automatically (a `variables_map` is generated). Put variable boxes on their own tile or in a stack.
+The full Wired Club catalog is available through the `wired_reference` tool. Before using any wired class that is not in the examples or recipes below, call `wired_reference` with the class code or what the class should do (for example `timer`, `button`, `show message`, `score`, `variable`, `freeze`). It returns the matching class codes, their purpose, exact options layout and limits. Use only classes it returns, with the exact option layout described there.
 
 ## Designing wired: process and checklist
 

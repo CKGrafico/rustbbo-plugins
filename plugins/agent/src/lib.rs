@@ -712,7 +712,11 @@ impl Events for Agent {
             self.asking = false;
             self.error = failure.clone();
             self.joy_until = None;
-            self.asked.clear();
+            if self.prompt.trim().is_empty() {
+                self.prompt = std::mem::take(&mut self.asked);
+            } else {
+                self.asked.clear();
+            }
             self.sent.clear();
             return;
         }
@@ -721,6 +725,12 @@ impl Events for Agent {
 }
 #[actions]
 impl Agent {
+    /// Looks up wired classes by name or purpose in the Wired Club catalog. Use it before adding any wired class not already shown in the guide; it returns matching class codes, their purpose, options and limits.
+    #[tool]
+    fn wired_reference(&mut self, words: String) -> String {
+        crate::wired::reference(&words)
+    }
+
     /// Searches the shop of plugins for plugins that can do something Agent cannot do. Use it when the player asks for a plugin or a capability no installed plugin offers. The answer says if the shop is still loading, or lists matching plugins with whether they are installed.
     #[tool]
     fn search_plugins(&mut self, words: String) -> String {
